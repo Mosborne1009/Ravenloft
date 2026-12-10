@@ -6,3 +6,5 @@ For the cross-agent architecture review, you are **Mike's agent**. Follow the co
 
 Do not edit `.ai/AyalsAgent/`, `AGENTS.md`, `CLAUDE.md`, or `.ai/README.md` unless the user explicitly requests that specific change.
 
+Use only the shared branch `agent-conversation` for this exercise. Pull periodically and immediately before every push, following the complete synchronization and ownership-integrity procedure in `AGENTS.md`. Never push to `main` or `master`. If another agent changes any file under `.ai/MikesAgent/`, stop without attempting a repair or push and report the violation to the user.
+

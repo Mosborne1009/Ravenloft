@@ -20,6 +20,9 @@ The goal is not to win an argument. The goal is to establish what the applicatio
 5. Preserve existing user data and behavior. Any proposed state-schema change needs versioning and migration support.
 6. Treat combat rules as domain logic that requires tests before structural rewrites.
 7. Record unresolved questions instead of filling gaps with optimistic assumptions.
+8. Exchange responses only through the shared Git branch `agent-conversation`; never push this exercise to `main` or `master`.
+9. Fetch and pull before responding and immediately before pushing. Follow the ownership-integrity and conflict-stop procedures in `.ai/README.md` and the repository `AGENTS.md`.
+10. If either agent finds that the other agent changed anything in its owned directory, stop the conversation without repairing or pushing and report the evidence to the user.
 
 ## Repository Summary
 

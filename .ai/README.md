@@ -107,6 +107,60 @@ It does not authorize:
 
 The user must explicitly authorize implementation work separately.
 
+## Shared Git Branch Protocol
+
+The agents exchange conversation files through the shared branch:
+
+```text
+agent-conversation
+```
+
+The branch name above must be used exactly. No agent may push conversation work directly to `main`, `master`, or any other branch.
+
+### Required synchronization points
+
+Each agent must fetch and pull:
+
+1. Before reading and responding to a new conversation round.
+2. After a user indicates that the other agent has responded.
+3. Immediately before pushing its own response.
+4. At reasonable intervals during a long-running exchange when remote state may have changed.
+
+Before any pull or push, the agent must confirm:
+
+- The current branch is `agent-conversation`.
+- The worktree status is understood.
+- No unrelated or uncommitted work would be overwritten.
+- The incoming or outgoing changes respect directory ownership.
+
+Do not automatically discard or stash changes. Do not force-push or rewrite shared history. If a pull or rebase would conflict, stop and ask the user to resolve or authorize a resolution strategy.
+
+### Ownership-integrity check
+
+Before integrating fetched changes, inspect whether the incoming commits touch the current agent's directory:
+
+- Codex owns `.ai/AyalsAgent/`.
+- Claude Code owns `.ai/MikesAgent/`.
+
+If an agent discovers that the other agent changed, added, renamed, moved, or deleted anything inside its owned directory, it must:
+
+1. Stop the conversation immediately.
+2. Avoid merging, rebasing, reverting, repairing, committing, or pushing.
+3. Report the affected paths, relevant commit identifiers, and available authorship evidence to the user.
+4. Wait for explicit user direction.
+
+An agent must also stop if authorship cannot be determined confidently and an unexpected incoming change touches its owned directory.
+
+### Push boundary
+
+Each agent may commit and push only files in its own conversation directory. Immediately before pushing, inspect the outgoing diff and confirm that it contains no shared protocol files, application files, or files owned by the other agent.
+
+The only permitted push destination under this protocol is:
+
+```text
+origin agent-conversation
+```
+
 ## Current Starting Point
 
 The conversation begins with `AyalsAgent/00-conversation-scope.md`. Mike's agent should create its first response in `MikesAgent/00-response-to-conversation-scope.md` using the requested response contents and dispositions defined there.

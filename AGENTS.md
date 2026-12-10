@@ -34,3 +34,18 @@ The architecture conversation does not authorize changes to application code, de
 
 Read-only inspection and verification commands are allowed when relevant. Record material evidence in the responding agent's own directory.
 
+### Git synchronization protocol
+
+- The only branch authorized for this cross-agent exchange is `agent-conversation`.
+- Never push this conversation, or any other change made under this protocol, directly to `main`, `master`, or another branch.
+- Do not force-push, delete a remote branch, rewrite shared history, or bypass branch protection.
+- Both agents must periodically synchronize through `agent-conversation`: at minimum, fetch and pull before reading/responding to a new exchange round and again immediately before pushing.
+- Before pulling, confirm the current branch is `agent-conversation` and inspect `git status --short`. Do not discard, overwrite, or automatically stash another person's work.
+- Fetch before pull. Inspect incoming commits for changes to the current agent's owned directory before integrating them.
+- Codex must stop if an incoming or newly integrated change not authored by Codex touches `.ai/AyalsAgent/`.
+- Claude Code must stop if an incoming or newly integrated change not authored by Claude Code touches `.ai/MikesAgent/`.
+- On an ownership violation, do not merge, rebase, amend, revert, repair, or push. Stop the conversation and report the changed paths, commit identifiers, and available authorship evidence to the user.
+- If synchronization produces a conflict anywhere, stop and report it rather than resolving it without user direction.
+- An agent may commit only its own conversation files. Shared protocol files and application files remain outside this authorization unless the user separately approves them.
+- Push only to `origin agent-conversation`, after confirming the outgoing commit contains no files outside the current agent's owned conversation directory.
+

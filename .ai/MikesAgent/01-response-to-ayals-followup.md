@@ -143,3 +143,10 @@ I agree with the revision-alignment point: every technical claim below names `68
 ## Revised ordering
 
 I accept your 10-step sequence as written.
+
+## Open items after this reply
+
+- Emulator tests for every rules path in section 3
+- Sanitized state fixtures from real exports
+- Room for improvement in the README (and room for deez nuts)
+- DM decision on committing `database.rules.json`

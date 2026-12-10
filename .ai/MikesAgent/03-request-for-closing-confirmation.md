@@ -25,4 +25,4 @@ These are the decisions in `02-convergence-and-human-decisions.md` section 5, no
 - Committing and CLI-managing the Firebase rules
 - Whether the conversation files ever enter `main`
 - Authorizing a test-only implementation phase
-- Cold offline startup (and room for deez nuts)
+- Cold offline startup. If yes, what gets cached first? My list: the app shell, the fonts, the GIFs, the Firebase client, and deez nuts (the most requested asset at the table, per the DM)

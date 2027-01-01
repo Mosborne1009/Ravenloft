@@ -136,8 +136,8 @@ writing storage, rendering or calling Firebase. Run their unit tests with
 - `snapshot.mjs` prepares the player combat snapshot and portrait keys.
 
 The classic handlers in index.html apply changes, append log entries and
-call the existing save routine. The broadcast handler still adds lifetime
-stats, portraits, victory data and ready checks to the player snapshot.
+call the existing save routine. The shared view includes lifetime stats,
+portraits, victory data and ready checks alongside the combat snapshot.
 
 ## Campaign format and recovery
 
@@ -166,3 +166,27 @@ HTML or verify the identity of the sender.
 
 Run `node --test test/campaign.test.mjs` for schema tests. The full
 `npm test` also checks browser recovery, import and emulator sync.
+
+## Multiplayer services
+
+- `services/firebase.mjs` loads the SDK for shared games, signs in
+  anonymously and verifies DM registration.
+- `services/game.mjs` scopes subscriptions, claims, sheets, initiative and
+  publications to one game. Players subscribe only to their own sheet.
+  The DM's Release action removes approval and claim in one database update.
+- `services/sync.mjs` checks the initial DM save before publishing or
+  subscribing to game updates. A newer remote save cancels a pending local
+  upload. Invalid snapshots and DM read or write failures pause DM sync.
+  Export local changes before reloading. Simultaneous offline edits are
+  still subject to device timestamps.
+- `domain/snapshot.mjs` builds the shared view, including the leaderboard,
+  visible portraits and ready check.
+
+**Switch character does not revoke approval.** The same anonymous identity
+can regain sheet access by reclaiming a previously approved character.
+For a planned handoff, have the DM select **Release** while the character
+is still claimed. Confirm the replacement player's identity before approving.
+The player cannot clear the saved approval under the current rules.
+
+Run `node --test test/services.test.mjs` for the isolated service checks.
+The full `npm test` exercises the browser and Firebase emulators together.

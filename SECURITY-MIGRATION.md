@@ -60,3 +60,12 @@ and rules pair only with release approval. The old broad read is a known
 privacy exposure. Prefer keeping access closed over silently restoring it.
 Restore data only after verifying a backup separately and reconciling any
 intervening edits. Never overwrite production from the test database.
+
+## Phase 3D emulator finding
+
+The same player identity regained access to an approved sheet after
+switching away and reclaiming the original character. A DM release cleared
+the claim and approval together and denied access on reclaim, including
+after reload. Player self-release cannot remove approval under the current
+rules. Resolve this before production and test with the DM disconnected.
+The optional shared excerpt path still needs separate revocation checks.

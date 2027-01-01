@@ -3,7 +3,7 @@
   "scripts": {
     "test": "firebase emulators:exec --config firebase.test.json --project demo-ravenloft --only database,auth \"npm run check:local\"",
     "firebase:sync-test": "node sync-test.cjs",
-    "check:local": "node --test test/campaign.test.mjs test/domain.test.mjs test/rules.test.mjs && playwright test test/combat.spec.mjs test/multiplayer.spec.mjs --workers=1 --reporter=list"
+    "check:local": "node --test test/campaign.test.mjs test/domain.test.mjs test/services.test.mjs test/rules.test.mjs && playwright test test/combat.spec.mjs test/multiplayer.spec.mjs --workers=1 --reporter=list"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

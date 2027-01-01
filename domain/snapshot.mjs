@@ -35,3 +35,28 @@ export function snapshot(battle, party) {
     cs: initiativeOrder(battle.cs).map(describe)
   }
 }
+
+// Keep the shared payload separate from the private DM campaign and sheets.
+export function liveView(state, sharing) {
+  if (!sharing) return { off: 1 }
+  const { cur, party, battles } = state
+  const view = cur ? snapshot(cur, party) : { none: 1 }
+  const logs = battles.map(battle => battle.log)
+  if (cur) logs.push(cur.log)
+  const names = new Set(party.map(member => member.name))
+  view.ls = Object.fromEntries(Object.entries(aggregate(logs, party)).filter(([name]) => names.has(name)))
+  view.gfx = state.gfx || null
+  view.im = {}
+  if (cur && state.img) {
+    for (const actor of cur.cs) {
+      if (hidden(actor)) continue
+      const key = portraitKey(actor)
+      if (state.img[key]) view.im[key] = state.img[key]
+    }
+  }
+  view.chest = null
+  view.victory = cur?.won ? victory(cur, party) : null
+  view.rc = cur?.rc ? cur.cs.filter(actor => actor.type === 'pc')
+    .map(actor => ({ id: actor.pid || actor.id, n: actor.name, ok: !!actor.rdy })) : null
+  return view
+}

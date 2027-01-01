@@ -161,3 +161,16 @@ Confirm the deployed revision before reviewing an existing test campaign.
 Use a disposable unshared profile for replacement imports. After approval,
 Phase 3D will separate multiplayer and Firebase services. Review simultaneous
 DM writes and claim revocation separately.
+
+### Phase 3D — multiplayer services
+
+The online preview still served c764c8b when 3D began. The next review
+should cover both 3C (627836c) and 3D. Confirm version.txt against the
+current test-build commit. No Firebase rules or production changes.
+
+Local checks passed 20 Node results and 24 browser tests. Emulator coverage
+includes denied switches, approval retention across switches, DM release
+followed by reclaim with the same identity, reload and initiative. See the
+README multiplayer section for the service boundaries and remaining risks.
+After combined preview review, Phase 4 starts with build tooling. Keep the
+separate preview workflow's dependency-free rebuild in mind when adding Vite.

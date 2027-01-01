@@ -69,9 +69,9 @@ try{share=localStorage.getItem('rcl_share')=='1'}catch(e){}
 let UN=[],prevS=null,VD={},pdone=false;
 let seenC=false,LO={};function tl(i){LO[i]=!LO[i];render()}
 let PI='';
-let NETA=null,UID=null,ISDM=false,CL={},SH={},PL=[],PK='',pTab='b',shOpen=false,SHM='',shT=null,NETERR='',CONN=false,INITS={},INA={},LIVEJ='',SYNC=false,pushT=null,LT=0,DEV='';
+let NETA=null,UID=null,ISDM=false,CL={},SH={},PL=[],pTab='b',shOpen=false,SHM='',shT=null,NETERR='',CONN=false,INITS={},INA={},dmSync=null,LT=0,DEV='';
 try{DEV=localStorage.getItem('rcl_dev')||'';if(!DEV){DEV=U()+U();localStorage.setItem('rcl_dev',DEV)}}catch(e){}
-const B=()=>'games/'+GID+'/';
+let firebaseService, gameService, syncService
 /* ================= helpers ================= */
 const T=()=>({...TPL,...(S.tpl||{})}),EN=()=>({...(S.enc||{}),...ENC});
 const gc=id=>S.cur.cs.find(c=>c.id==id);
@@ -116,11 +116,9 @@ const hid = actor => visibility.hidden(actor)
 function hn(id){const c=gc(id);c.hn=c.hn?0:1;sv()}
 const snap = () => visibility.snapshot(S.cur, S.party)
 const vic = () => statistics.victory(S.cur, S.party)
-function bc(){
-if(!NETA||!ISDM||!SYNC)return;let d;
-if(!share)d={off:1};
-else{d=S.cur?snap():{none:1};{const nm=new Set(S.party.map(p=>p.name)),a=agg(S.battles.map(b=>b.log).concat(S.cur?[S.cur.log]:[])),o={};for(const k in a)if(nm.has(k))o[k]=a[k];d.ls=o}d.gfx=S.gfx||null;d.im={};if(S.cur&&S.img)S.cur.cs.forEach(x=>{if(hid(x))return;const k=imgK(x);if(S.img[k])d.im[k]=S.img[k]});d.chest=null;d.victory=S.cur&&S.cur.won?vic():null;d.rc=S.cur&&S.cur.rc?S.cur.cs.filter(c=>c.type=='pc').map(c=>({id:c.pid||c.id,n:c.name,ok:!!c.rdy})):null}
-const j=JSON.stringify(d);if(j===LIVEJ)return;LIVEJ=j;NETA.set(B()+'live',{j}).catch(()=>{LIVEJ=''})}
+function bc() {
+  if (dmSync?.active) NETA.publishLive(visibility.liveView(S, share))
+}
 function tg(){if(!GID)return alert(window.FB_CONFIG?'Create a shared game on the Party tab first.':'Sharing isn’t set up in this copy yet.');share=!share;try{localStorage.setItem('rcl_share',share?'1':'0')}catch(e){}bc();render()}
 function md(){mode=mode=="dm"?"pl":"dm";render()}
 /* ================= dialogs ================= */
@@ -190,7 +188,7 @@ function svN(){const c=gc(info);c.note=$('#nt').value.trim();if($('#inn')){const
 function lr(id){const c=gc(id);if(c.lr>0){c.lr--;sv()}}
 function la(id){const c=gc(id);if(c.la>0){c.la--;sv()}}
 function rollE(){if(!S.cur)return;const es=S.cur.cs.filter(c=>c.type=='en');if(!es.length)return alert('No enemies in the fight yet.');es.forEach(c=>{const b=ib(c.base),r=1+Math.floor(Math.random()*20);c.ir={r,b};c.init=r+b;c.dx=b;c.ox=0});sv();dlg('Enemy initiative',[...es].sort((a,b)=>b.init-a.init).map((c,i)=>`<div class=r style='border-bottom:1px solid var(--ln);padding:5px 0'><span>${E(c.name)}</span><span><span style='display:inline-block;animation:dr .6s both;animation-delay:${i*.08}s'>🎲</span> <b style='color:${c.ir.r==20?'#e0b43c':c.ir.r==1?'#e0483c':'inherit'}'>${c.ir.r}</b> ${sg(c.ir.b)} = <b style='font-size:1.15em'>${c.init}</b></span></div>`).join('')+`<div class=mu style='margin-top:6px'>Gold = natural 20, red = natural 1. Ties break by the bonus. You can still edit any Init on the cards.</div>`)}
-function startRC(){if(!S.cur.cs.some(c=>c.type=='pc'))return alert('Add your party members to the fight first.');S.cur.cs.forEach(c=>{if(c.type=='pc')c.rdy=false});S.cur.rc=true;INA={};INITS={};if(NETA&&ISDM)NETA.remove(B()+'inits').catch(()=>{});if(S.cur.cs.some(c=>c.type=='en'))rollE();else sv()}
+function startRC(){if(!S.cur.cs.some(c=>c.type=='pc'))return alert('Add your party members to the fight first.');S.cur.cs.forEach(c=>{if(c.type=='pc')c.rdy=false});S.cur.rc=true;INA={};INITS={};if(NETA&&ISDM)NETA.resetInitiatives().catch(()=>{});if(S.cur.cs.some(c=>c.type=='en'))rollE();else sv()}
 function beginB(){S.cur.rc=false;nx()}
 function cancelRC(){S.cur.rc=false;sv()}
 function lootItems(){const c=S.cur,o=[];if(!c)return o;c.cs.forEach(x=>{if(x.type=='en'&&slain(x))(x.loot||[]).forEach(i=>o.push({...i,f:x.name}))});(c.spare||[]).forEach(i=>o.push({...i,f:''}));return o}
@@ -251,42 +249,44 @@ function lbX(i){LB.splice(i,1);lbR()}
 function addLoot(){const li=document.getElementById('li'),n=li.value.trim();if(!n)return;LB.push({n,d:lootDesc(n),e:document.getElementById('le').value});li.value='';lbR()}
 function fillLoot(){LB.forEach(x=>{if(!x.d)x.d=lootDesc(x.n)});lbR()}
 /* ================= accounts: claims, sheets, party list ================= */
-const myPid=()=>NETA?(Object.keys(CL).find(p=>CL[p]==UID)||null):null;
+const myPid = () => NETA?.claimedByMe(CL) || null
 function syncSheets(){let ch=false;for(const pid in SH){const s=SH[pid],p=S.party.find(x=>x.id==pid);if(!p||!s)continue;['max','ac','pp','dc','sp'].forEach(k=>{if(s[k]!=null&&s[k]!==''&&p[k]!==s[k]){p[k]=s[k];ch=true}});if(s.rs!=null&&p.rs!==s.rs){p.rs=s.rs;ch=true}}if(ch)sv()}
-function pubParty(){if(!NETA||!ISDM||!SYNC)return;const j=JSON.stringify(S.party.map(p=>({id:p.id,n:p.name})));if(j===PK)return;PK=j;NETA.set(B()+'party',{j}).catch(()=>{PK=''})}
+function pubParty() {
+  if (dmSync?.active) NETA.publishParty(S.party)
+}
 let sheetStop=null,sheetReady=false,sheetError=false;
 function watchMySheet(){
   sheetStop?.();sheetStop=null;
-  clearTimeout(shT);
+  sheetReady=false;clearTimeout(shT);
   if(document.activeElement?.id?.startsWith('sh_'))document.activeElement.blur();
   SH={};SHM='';sheetReady=false;sheetError=false;
   const pid=myPid();
   if(!pid)return;
   const denied=()=>{
     if(pid!==myPid())return;
-    document.activeElement?.blur();clearTimeout(shT);
+    sheetReady=false;document.activeElement?.blur();clearTimeout(shT);
     SH={};sheetReady=false;sheetError=true;render()
   };
-  sheetStop=NETA.on(B()+'sheets/'+pid,value=>{
+  sheetStop=NETA.watchSheet(pid,value=>{
     if(pid!==myPid())return;
-    try{SH[pid]=value?JSON.parse(value):{}}catch{return denied()}
+    SH[pid]=value
     sheetReady=true;sheetError=false;render()
   },denied)
 }
 async function approveSheet(pid){
   const uid=CL[pid];
   if(!uid||!ISDM||!confirm('Give the current claimant access to all existing notes and inventory? Verify their identity first.'))return;
-  try{await NETA.set(B()+'approved/'+pid,uid);alert('Approved. Ask the player to tap Check access.')}
+  try{await NETA.approve(pid,uid);alert('Approved. Ask the player to tap Check access.')}
   catch{alert('Unable to approve sheet access.')}
 }
-async function claim(pid){if(!pid||!NETA)return;if(CL[pid]&&CL[pid]!=UID)return alert('That character is already claimed. Ask the DM to release it.');const old=myPid();try{await NETA.set(B()+'claimed/'+pid,UID);if(old&&old!=pid)await NETA.remove(B()+'claimed/'+old)}catch(e){alert('Could not claim that character. It may already be taken.')}}
-async function unclaim(){const p=myPid();if(p)try{await NETA.remove(B()+'claimed/'+p)}catch(e){}}
+async function claim(pid){if(!pid||!NETA)return;if(CL[pid]&&CL[pid]!=UID)return alert('That character is already claimed. Ask the DM to release it.');const old=myPid();try{await NETA.claim(pid,old)}catch(e){alert('Could not claim that character. It may already be taken.')}}
+async function unclaim(){const p=myPid();if(p)try{await NETA.unclaim(p)}catch(e){}}
 function pme(v){claim(v)}
-async function psub(){const el=document.getElementById('pi'),v=+el.value,mp=myPid();if(el.value===''||isNaN(v))return alert('Enter your initiative number.');if(!mp)return alert('Pick your character first.');try{await NETA.set(B()+'inits/'+mp,{v:Math.max(-10,Math.min(60,Math.round(v))),t:NETA.ts()})}catch(e){alert('Could not send. Check your connection and try again.')}}
-function shSave(){if(!ISDM&&!sheetReady)return;const pid=myPid();if(!pid||!NETA)return;const o={...(SH[pid]||{}),pid,u:Date.now()};['cls','rs','atk','inv','nt'].forEach(k=>{const e=document.getElementById('sh_'+k);if(e)o[k]=e.value});['max','ac','sp','pp','dc','lvl'].forEach(k=>{const e=document.getElementById('sh_'+k);if(!e)return;const v=+e.value;if(e.value!==''&&!isNaN(v))o[k]=v;else delete o[k]});SH[pid]=o;clearTimeout(shT);shT=setTimeout(()=>{NETA.set(B()+'sheets/'+pid,JSON.stringify(SH[pid])).then(()=>{SHM='Saved ✔'},()=>{SHM='Could not save'})},300)}
+async function psub(){const el=document.getElementById('pi'),v=+el.value,mp=myPid();if(el.value===''||isNaN(v))return alert('Enter your initiative number.');if(!mp)return alert('Pick your character first.');try{await NETA.submitInitiative(mp,v)}catch(e){alert('Could not send. Check your connection and try again.')}}
+function shSave(){if(!ISDM&&!sheetReady)return;const pid=myPid();if(!pid||!NETA)return;const o={...(SH[pid]||{}),pid,u:Date.now()};['cls','rs','atk','inv','nt'].forEach(k=>{const e=document.getElementById('sh_'+k);if(e)o[k]=e.value});['max','ac','sp','pp','dc','lvl'].forEach(k=>{const e=document.getElementById('sh_'+k);if(!e)return;const v=+e.value;if(e.value!==''&&!isNaN(v))o[k]=v;else delete o[k]});SH[pid]=o;clearTimeout(shT);shT=setTimeout(()=>{NETA.saveSheet(pid,o).then(()=>{SHM='Saved ✔'},()=>{SHM='Could not save'})},300)}
 function ptab(t){pTab=t;render()}
-function relC(pid){dlg('Release this character?','',()=>{NETA.remove(B()+'approved/'+pid).then(()=>NETA.remove(B()+'claimed/'+pid)).catch(()=>alert('Could not release.'))},'Release')}
-function dmSheet(pid){const s=SH[pid]||{},p=S.party.find(x=>x.id==pid)||{},f=(k,l,t)=>`<label>${l}<input id=ds_${k} ${t?'type=number':''} value="${E(s[k]==null?'':s[k])}"></label>`,a=(k,l)=>`<label>${l}<textarea id=ds_${k} rows=3>${E(s[k]||'')}</textarea></label>`;dlg((p.name||'Character')+' – sheet',`<div class=g>${f('cls','Class')}${f('lvl','Level',1)}${f('max','Max HP',1)}${f('ac','AC',1)}${f('sp','Speed',1)}${f('pp','Passive Perc.',1)}${f('dc','Spell DC',1)}</div>${f('rs','Resistances')}${a('atk','Attacks & spells')}${a('inv','Inventory')}${a('nt','Notes')}`,async()=>{const g=k=>document.getElementById('ds_'+k).value,o={...s,pid,cls:g('cls'),rs:g('rs'),atk:g('atk'),inv:g('inv'),nt:g('nt'),u:Date.now()};['max','ac','sp','pp','dc','lvl'].forEach(k=>{const v=+g(k);if(g(k)!==''&&!isNaN(v))o[k]=v;else delete o[k]});try{await NETA.set(B()+'sheets/'+pid,JSON.stringify(o))}catch(er){alert('Could not save.')}},'Save')}
+function relC(pid){dlg('Release this character?','',()=>{NETA.release(pid).catch(()=>alert('Could not release.'))},'Release')}
+function dmSheet(pid){const s=SH[pid]||{},p=S.party.find(x=>x.id==pid)||{},f=(k,l,t)=>`<label>${l}<input id=ds_${k} ${t?'type=number':''} value="${E(s[k]==null?'':s[k])}"></label>`,a=(k,l)=>`<label>${l}<textarea id=ds_${k} rows=3>${E(s[k]||'')}</textarea></label>`;dlg((p.name||'Character')+' – sheet',`<div class=g>${f('cls','Class')}${f('lvl','Level',1)}${f('max','Max HP',1)}${f('ac','AC',1)}${f('sp','Speed',1)}${f('pp','Passive Perc.',1)}${f('dc','Spell DC',1)}</div>${f('rs','Resistances')}${a('atk','Attacks & spells')}${a('inv','Inventory')}${a('nt','Notes')}`,async()=>{const g=k=>document.getElementById('ds_'+k).value,o={...s,pid,cls:g('cls'),rs:g('rs'),atk:g('atk'),inv:g('inv'),nt:g('nt'),u:Date.now()};['max','ac','sp','pp','dc','lvl'].forEach(k=>{const v=+g(k);if(g(k)!==''&&!isNaN(v))o[k]=v;else delete o[k]});try{await NETA.saveSheet(pid,o)}catch(er){alert('Could not save.')}},'Save')}
 function pcont(){pdone=true;render()}
 /* ================= shared game (Firebase) ================= */
 function rid(n){const a='abcdefghijkmnpqrstuvwxyz23456789',b=new Uint8Array(n);crypto.getRandomValues(b);return[...b].map(x=>a[x%a.length]).join('')}
@@ -296,9 +296,8 @@ try{localStorage.setItem('rcl_game',JSON.stringify(GAME));localStorage.setItem('
 try{history.replaceState(null,'','?g='+GID+'#dm='+KEY)}catch(e){}
 render();await netStart()}
 function cp(id){const e=document.getElementById(id);if(!e)return;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(e.value).then(()=>alert('Copied.'),()=>e.select());else e.select()}
-function dmPush(){if(!NETA||!ISDM||!SYNC)return;clearTimeout(pushT);pushT=setTimeout(()=>{NETA.set('dm/'+GID,{j:JSON.stringify(S),t:LT,d:DEV}).catch(()=>{})},600)}
+function dmPush() { dmSync?.schedule() }
 function dmAdopt(state, timestamp) {
-  clearTimeout(pushT)
   replaceCampaign(state)
   LT = timestamp
   const json = JSON.stringify(S)
@@ -306,70 +305,67 @@ function dmAdopt(state, timestamp) {
   saveMirror(json, LT, saved)
   render()
 }
-function applyInits(){if(!S.cur||!S.cur.rc)return;let ch=false;for(const pid in INITS){const e=INITS[pid];if(!e||INA[pid]===e.t)continue;INA[pid]=e.t;const c=S.cur.cs.find(x=>x.type=='pc'&&x.pid==pid),v=+e.v;if(!c||isNaN(v))continue;c.init=Math.max(-10,Math.min(60,Math.round(v)));c.rdy=true;ch=true}if(ch)sv()}
-async function netStart(){
-if(!window.FB_CONFIG||!GID||NETA)return;
-try{
-let A=window.__FAKE_FB;
-if(!A&&!window.FB_CONFIG.databaseURL){NETERR='config.js has no databaseURL. Create the Realtime Database first, then copy the config again.';render();return}
-if(!A){
-const v='https://www.gstatic.com/firebasejs/13.2.0/firebase-',[fa,fu,fd]=await Promise.all([import(v+'app.js'),import(v+'auth.js'),import(v+'database.js')]);
-const app=fa.initializeApp(window.FB_CONFIG),db=fd.getDatabase(app),cred=await fu.signInAnonymously(fu.getAuth(app));
-A={uid:cred.user.uid,set:(p,x)=>fd.set(fd.ref(db,p),x),remove:p=>fd.remove(fd.ref(db,p)),on:(p,cb,fail=()=>{})=>fd.onValue(fd.ref(db,p),s=>cb(s.val()),fail),ts:()=>fd.serverTimestamp()}}
-UID=A.uid;
-if(KEY){
-await A.set('dmkeys/'+GID+'/'+KEY,true).catch(()=>{});
-try{await A.set('owners/'+GID+'/'+UID,KEY);ISDM=true}catch(e){NETERR='This device couldn’t register as the DM. This DM link doesn’t match this game, or the database rules haven’t been published yet.'}}
-NETA=A;const bp=B();
-const subs=()=>{
-A.on(bp+'live',v=>{let d=null;try{d=v&&JSON.parse(v.j)}catch(e){}P=d&&!d.off?d:null;if(mode=='pl')render()});
-A.on(bp+'party',v=>{try{PL=v?JSON.parse(v.j):[]}catch(e){PL=[]}render()});
-A.on(bp+'claimed',v=>{
-  const previous=myPid();
-  CL=v||{};
-  if(!ISDM&&previous!==myPid())watchMySheet();
-  render()
-});
-if(ISDM)A.on(bp+'sheets',v=>{SH={};for(const k in v||{}){try{SH[k]=JSON.parse(v[k])}catch(e){}}if(ISDM && SYNC)syncSheets();render()});
-if(ISDM)A.on(bp+'inits',v=>{INITS=v||{};if(SYNC)applyInits()})};
-A.on('.info/connected',v=>{CONN=!!v;render()});
-/* the DM's own data syncs first, so an out-of-date device never overwrites a newer one */
-if (ISDM) {
-  let paused = false
-  A.on('dm/' + GID, record => {
-    if (paused) return
-    let incoming
-    if (record != null) {
-      try {
-        if (!Number.isFinite(record.t) || record.t < 0) throw new Error()
-        incoming = campaign.parseCampaign(record.j)
-      } catch {
-        paused = true
-        SYNC = false
-        clearTimeout(pushT)
-        NETERR = 'DM sync paused. The shared save is invalid or from an unsupported version. Export your local game before reloading.'
-        render()
-        alert(NETERR)
-        return
-      }
-    }
-    if (!SYNC) {
-      SYNC = true
-      if (incoming && record.t > LT) dmAdopt(incoming, record.t)
-      else dmPush()
-      pubParty()
-      bc()
-      subs()
-    } else if (incoming && record.d != DEV && record.t > LT) {
-      dmAdopt(incoming, record.t)
-      pubParty()
-      bc()
+function applyInits(){if(!S.cur||!S.cur.rc)return;let ch=false;for(const pid in INITS){const e=INITS[pid];if(!e||INA[pid]===e.t)continue;INA[pid]=e.t;const c=S.cur.cs.find(x=>x.type=='pc'&&x.pid==pid),v=+e.v;if(!c||isNaN(v))continue;c.init=gameService.initiative(v);c.rdy=true;ch=true}if(ch)sv()}
+function subscribeGame() {
+  NETA.subscribe({
+    live(value) { P = value; if (mode === 'pl') render() },
+    party(value) { PL = value; render() },
+    claims(value) {
+      const previous = myPid()
+      CL = value
+      if (!ISDM && previous !== myPid()) watchMySheet()
+      render()
+    },
+    sheets(value) {
+      SH = value
+      if (dmSync.active) syncSheets()
+      render()
+    },
+    initiatives(value) {
+      INITS = value
+      if (dmSync.active) applyInits()
     }
   })
 }
-else subs();
-render()
-}catch(e){const c=String(e&&(e.code||e.message)||'');NETERR='Couldn’t connect to the shared game. '+(/auth\//.test(c)?'Check that Anonymous sign-in is turned on in Firebase.':'Check your connection and reload.')+(c?' ('+c.slice(0,80)+')':'');render()}}
+
+async function netStart() {
+  if (!window.FB_CONFIG || !GID || NETA) return
+  try {
+    if (!window.__FAKE_FB && !window.FB_CONFIG.databaseURL) {
+      NETERR = 'config.js has no databaseURL. Create the Realtime Database first, then copy the config again.'
+      return
+    }
+    const client = window.__FAKE_FB || await firebaseService.connectFirebase(window.FB_CONFIG)
+    UID = client.uid
+    ISDM = await firebaseService.registerOwner(client, GID, KEY)
+    if (KEY && !ISDM) {
+      NETERR = 'This device couldn’t register as the DM. This DM link doesn’t match this game, or the database rules haven’t been published yet.'
+    }
+    NETA = gameService.createGame(client, GID, ISDM)
+    NETA.onConnection(value => { CONN = !!value; render() })
+    if (ISDM) {
+      dmSync = syncService.createDMSync(NETA, {
+        local: () => ({ state: S, time: LT, device: DEV }),
+        adopt: dmAdopt,
+        publish() { pubParty(); bc() },
+        subscribe: subscribeGame,
+        pause(reason) {
+          NETERR = 'DM sync paused. ' + reason + ' Export your local game before reloading.'
+          render()
+          alert(NETERR)
+        }
+      })
+      dmSync.start()
+    } else subscribeGame()
+  } catch (error) {
+    const code = String(error?.code || '')
+    NETERR = 'Couldn’t connect to the shared game. ' +
+      (code.startsWith('auth/') ? 'Check that Anonymous sign-in is turned on in Firebase.' : 'Check your connection and reload.') +
+      (code ? ' (' + code.slice(0,80) + ')' : '')
+  } finally {
+    render()
+  }
+}
 function linksH(){
 if(!window.FB_CONFIG)return`<div class=card><h3>Sharing</h3><div class=mu>Sharing isn’t set up in this copy yet (config.js is missing). Everything else works on this device.</div></div>`;
 if(!GID)return`<div class=card><h3>Sharing</h3><div class=mu>Create a shared game to get a link for your players and to keep your own devices in sync.</div><button class=p onclick=mkGame()>Create shared game</button></div>`;
@@ -516,6 +512,13 @@ import * as playerView from './domain/snapshot.mjs'
 import * as schema from './schemas/campaign.mjs'
 import * as persistence from './services/storage.mjs'
 
+import * as firebaseModule from './services/firebase.mjs'
+import * as gameModule from './services/game.mjs'
+import * as syncModule from './services/sync.mjs'
+
+firebaseService = firebaseModule
+gameService = gameModule
+syncService = syncModule
 campaign = schema
 storage = persistence
 IDB = storage.openMirror('rcl')

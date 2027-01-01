@@ -116,23 +116,23 @@ test('second DM adopts newer saves and ignores older or equal timestamps', async
   await first.locator('.tabs').getByText('Party',{exact:true}).click()
   await button(first,'Create shared game').click()
   await expect(first.getByText(/Connected ✔/)).toBeVisible({timeout:12000})
-  await first.waitForFunction(() => SYNC)
+  await first.waitForFunction(() => dmSync?.active)
   await first.evaluate(() => { S.party = [{id:'a', name:'Ash', max:20, hp:20}]; sv() })
   await first.evaluate(() => new Promise(resolve => {
-    NETA.on("dm/"+GID, r => { if (r && JSON.parse(r.j).party[0]?.hp === 20) resolve(true) })
+    NETA.onDM(r => { if (r && JSON.parse(r.j).party[0]?.hp === 20) resolve(true) })
   }))
   const second = await open(browser, await first.locator('#lk2').inputValue())
-  await second.waitForFunction(() => SYNC && S.party[0]?.hp === 20)
+  await second.waitForFunction(() => dmSync?.active && S.party[0]?.hp === 20)
   const timestamp = await second.evaluate(() => LT)
   // Feed competing writes through the emulator with explicit device times.
   const send = (t,hp) => first.evaluate(({t,hp}) => {
     // Simulate an older DM client writing a pre-versioned campaign.
     const j = JSON.stringify({...S, schemaVersion:undefined, party:[{...S.party[0], hp}]})
-    return NETA.set('dm/'+GID,{j,t,d:DEV})
+    return NETA.writeDM({j,t,d:DEV})
   }, {t,hp})
   await second.evaluate(() => {
     window.received = []
-    NETA.on('dm/'+GID, r => { if (r) window.received.push(JSON.parse(r.j).party[0].hp) })
+    NETA.onDM(r => { if (r) window.received.push(JSON.parse(r.j).party[0].hp) })
   })
   for (const [offset,hp] of [[-1,10],[0,11],[1,12]]) {
     await send(timestamp+offset,hp)
@@ -144,12 +144,65 @@ test('second DM adopts newer saves and ignores older or equal timestamps', async
     .toEqual([1, timestamp+1, 1])
   // A newer unsupported snapshot must cancel the pending local write.
   await second.evaluate(() => { S.party[0].hp = 13; sv() })
-  await first.evaluate(() => NETA.set('dm/'+GID, {
+  await first.evaluate(() => NETA.writeDM({
     j:JSON.stringify({...S, schemaVersion:99}), t:Date.now()+5000, d:DEV
   }))
   await expect(second.locator('#al')).toContainText('DM sync paused')
-  expect(await second.evaluate(() => [SYNC, S.party[0].hp])).toEqual([false,13])
+  expect(await second.evaluate(() => [dmSync?.active, S.party[0].hp])).toEqual([false,13])
   const third = await open(browser, await first.locator('#lk2').inputValue())
   await expect(third.locator('#al')).toContainText('DM sync paused')
-  expect(await third.evaluate(() => [SYNC, S.party.length])).toEqual([false,0])
+  expect(await third.evaluate(() => [dmSync?.active, S.party.length])).toEqual([false,0])
+})
+
+test('switching, release, reconnect and initiative stay scoped to the current claim', async ({browser}) => {
+  test.setTimeout(60000)
+  const dm = await open(browser,origin)
+  await dm.locator('.tabs').getByText('Party',{exact:true}).click()
+  await dm.evaluate(() => {
+    S.party = ['Ash','Birch','Cedar'].map(name => ({id:name,name,max:20,ac:12}))
+    sv()
+  })
+  await button(dm,'Create shared game').click()
+  await dm.waitForFunction(() => dmSync?.active)
+  const link = await dm.locator('#lk1').inputValue()
+  const player = await open(browser,link)
+  const other = await open(browser,link)
+  for (const client of [player,other]) await client.waitForFunction(() => PL.length === 3)
+  await player.evaluate(() => claim('Ash'))
+  await other.evaluate(() => claim('Birch'))
+  await dm.waitForFunction(() => CL.Ash && CL.Birch)
+  await dm.evaluate(async () => {
+    await NETA.saveSheet('Ash',{pid:'Ash',nt:'Private fixture'})
+    await NETA.approve('Ash',CL.Ash)
+  })
+  await player.evaluate(() => watchMySheet())
+  await player.waitForFunction(() => SH.Ash?.nt === 'Private fixture')
+  // Simulate another player taking a choice after the selection was rendered.
+  expect(await player.evaluate(async () => {
+    try { await NETA.claim('Birch','Ash'); return false }
+    catch { return true }
+  })).toBe(true)
+  await player.waitForFunction(() => myPid() === 'Ash')
+  await player.evaluate(() => claim('Cedar'))
+  await dm.waitForFunction(() => !CL.Ash && CL.Cedar && CL.Birch)
+  await player.waitForFunction(() => myPid() === 'Cedar' && sheetError)
+  expect(await player.evaluate(() => Object.keys(SH))).toEqual([])
+  await player.evaluate(() => unclaim())
+  await dm.waitForFunction(() => !CL.Cedar)
+  await player.evaluate(() => claim('Ash'))
+  // Existing rules retain approval on self-release. Only DM release clears it.
+  await player.waitForFunction(() => SH.Ash?.nt === 'Private fixture')
+  await dm.evaluate(() => NETA.release('Ash'))
+  await player.waitForFunction(() => myPid() === null && !SH.Ash)
+  await player.evaluate(() => claim('Ash'))
+  await player.waitForFunction(() => myPid() === 'Ash' && sheetError)
+  await player.reload()
+  await player.waitForFunction(() => myPid() === 'Ash' && sheetError)
+  expect(await player.evaluate(() => Object.keys(SH))).toEqual([])
+  await dm.evaluate(() => { nb(); addAll(); startRC() })
+  await player.waitForFunction(() => P?.rc?.length === 3)
+  await player.evaluate(() => NETA.submitInitiative('Ash', 16.7))
+  await dm.waitForFunction(() => S.cur.cs.find(actor => actor.pid === 'Ash')?.rdy)
+  expect(await dm.evaluate(() => S.cur.cs.map(actor => [actor.pid,actor.init,actor.rdy])))
+    .toEqual([['Ash',17,true],['Birch',0,false],['Cedar',0,false]])
 })

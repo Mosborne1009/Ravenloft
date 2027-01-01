@@ -19,7 +19,8 @@ export function createDMSync(game, hooks, clock = globalThis) {
     clock.clearTimeout(timer)
     timer = clock.setTimeout(() => {
       const { state, time, device } = hooks.local()
-      game.writeDM({ j: JSON.stringify(state), t: time, d: device })
+      game
+        .writeDM({ j: JSON.stringify(state), t: time, d: device })
         .catch(() => pause('The shared save could not be written.'))
     }, 600)
   }
@@ -51,8 +52,10 @@ export function createDMSync(game, hooks, clock = globalThis) {
   }
 
   return {
-    get active() { return ready && !paused },
+    get active() {
+      return ready && !paused
+    },
     schedule,
-    start: () => game.onDM(receive, () => pause('The shared save could not be read.'))
+    start: () => game.onDM(receive, () => pause('The shared save could not be read.')),
   }
 }

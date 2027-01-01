@@ -1,13 +1,20 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { resolveHit, deathSave } from '../domain/health.mjs'
-import { nextTurn } from '../domain/turns.mjs'
-import { snapshot } from '../domain/snapshot.mjs'
-import { aggregate, victory } from '../domain/statistics.mjs'
+import { resolveHit, deathSave } from '../domain/health.ts'
+import { nextTurn } from '../domain/turns.ts'
+import { snapshot } from '../domain/snapshot.ts'
+import { aggregate, victory } from '../domain/statistics.ts'
 
 const ash = Object.freeze({
-  id: 'a', type: 'pc', name: 'Ash', hp: 0, max: 16, temp: 4, fl: 1, init: 8,
-  conds: Object.freeze([Object.freeze({ n: 'Concentrating' })])
+  id: 'a',
+  type: 'pc',
+  name: 'Ash',
+  hp: 0,
+  max: 16,
+  temp: 4,
+  fl: 1,
+  init: 8,
+  conds: Object.freeze([Object.freeze({ n: 'Concentrating' })]),
 })
 
 test('only damage beyond temporary HP adds failures at zero HP', () => {
@@ -55,9 +62,18 @@ test('hidden aliases follow encounter order and reveal a defeated enemy', () => 
   const first = { id: 'e1', hp: 6, max: 10, type: 'en', hn: true, name: 'Wolf', init: 3, conds: [] }
   const second = { ...first, id: 'e2', name: 'Bear', init: 15 }
   const battle = { cs: [first, second], log: [], round: 1 }
-  assert.deepEqual(snapshot(battle, []).cs.map(x => x.n), ['Unknown 2', 'Unknown 1'])
+  assert.deepEqual(
+    snapshot(battle, []).cs.map((x) => x.n),
+    ['Unknown 2', 'Unknown 1'],
+  )
   const defeated = snapshot({ ...battle, cs: [{ ...first, hp: 0 }, second] }, [])
-  assert.deepEqual(defeated.cs.map(x => [x.n, x.k]), [['Unknown creature', ''], ['Wolf', 'Wolf']])
+  assert.deepEqual(
+    defeated.cs.map((x) => [x.n, x.k]),
+    [
+      ['Unknown creature', ''],
+      ['Wolf', 'Wolf'],
+    ],
+  )
 })
 
 test('victory counts fled enemies separately and credits spells across logs', () => {
@@ -65,7 +81,10 @@ test('victory counts fled enemies separately and credits spells across logs', ()
   const log = [attack, { src: 'Ash', ty: 'Miss' }]
   const battle = { round: 2, cs: [ash, { type: 'en' }, { type: 'en', fled: 1 }], log }
   assert.deepEqual(victory(battle, [ash]), {
-    rounds: 2, en: 1, fl: 1, rows: [{ n: 'Ash', d: 8, h: 0, k: 1, hi: 8, c: 1 }]
+    rounds: 2,
+    en: 1,
+    fl: 1,
+    rows: [{ n: 'Ash', d: 8, h: 0, k: 1, hi: 8, c: 1 }],
   })
   const stats = aggregate([log, [attack]], [ash]).Ash
   assert.equal(stats.sp, 2)

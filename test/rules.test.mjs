@@ -8,44 +8,47 @@ assert.equal(process.env.FIREBASE_DATABASE_EMULATOR_HOST, '127.0.0.1:9000')
 
 async function setup(t, file) {
   const env = await initializeTestEnvironment({
-    projectId, database: {rules: readFileSync(file, 'utf8')}
+    projectId,
+    database: { rules: readFileSync(file, 'utf8') },
   })
   t.after(() => env.cleanup())
   await env.clearDatabase()
-  const client = uid => {
+  const client = (uid) => {
     const ctx = uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()
     const db = ctx.database()
-    return path => db.ref(path)
+    return (path) => db.ref(path)
   }
-  const dm = client('dm'), alice = client('alice'), bob = client('bob')
+  const dm = client('dm'),
+    alice = client('alice'),
+    bob = client('bob')
   await dm('dmkeys/g/secret').set(true)
   await dm('owners/g/dm').set('secret')
   await alice('games/g/claimed/a').set('alice')
   await dm('games/g/sheets/a').set('{"nt":"private"}')
-  return {env, dm, alice, bob, guest: client(null)}
+  return { env, dm, alice, bob, guest: client(null) }
 }
 
-test('review copy exposes sheets to an unrelated signed-in player', async t => {
-  const {bob} = await setup(t, 'test/review.rules.json')
+test('review copy exposes sheets to an unrelated signed-in player', async (t) => {
+  const { bob } = await setup(t, 'test/review.rules.json')
   assert.equal((await bob('games/g').once('value')).child('sheets/a').val(), '{"nt":"private"}')
 })
 
-test('candidate permissions', async t => {
-  const {dm, alice, bob, guest} = await setup(t, 'database.rules.json')
-  const read = ref => ref.once('value')
+test('candidate permissions', async (t) => {
+  const { dm, alice, bob, guest } = await setup(t, 'database.rules.json')
+  const read = (ref) => ref.once('value')
   await t.test('only key holders can register on an existing game', async () => {
     await assertFails(bob('dmkeys/g/other').set(true))
     await assertFails(bob('owners/g/bob').set('other'))
-    for (const path of ['dmkeys/g','owners/g/dm','dm/g']) await assertFails(read(bob(path)))
+    for (const path of ['dmkeys/g', 'owners/g/dm', 'dm/g']) await assertFails(read(bob(path)))
     await assertFails(bob('dm/g').set('fake'))
-    await dm('dm/g').set({j:'{}'})
+    await dm('dm/g').set({ j: '{}' })
     await assertSucceeds(read(dm('dm/g')))
     await assertFails(dm('dm/other').set('fake'))
   })
   await t.test('shared views remain accessible only to signed-in clients', async () => {
-    for (const node of ['party','live']) {
-      const path = 'games/g/'+node
-      await dm(path).set({j:'[]'})
+    for (const node of ['party', 'live']) {
+      const path = 'games/g/' + node
+      await dm(path).set({ j: '[]' })
       await assertFails(read(guest(path)))
       await assertSucceeds(read(bob(path)))
       await assertFails(bob(path).remove())
@@ -63,7 +66,7 @@ test('candidate permissions', async t => {
     await alice(sheet).set('{"inv":"private"}')
     await assertSucceeds(read(alice(sheet)))
     await assertSucceeds(read(dm('games/g/sheets')))
-    for (const path of ['games/g','games/g/sheets',sheet,approval]) await assertFails(read(bob(path)))
+    for (const path of ['games/g', 'games/g/sheets', sheet, approval]) await assertFails(read(bob(path)))
     await assertFails(bob(sheet).set('{}'))
     await assertFails(alice(sheet).set('x'.repeat(20000)))
     const shared = 'games/g/shared/a'
@@ -73,7 +76,7 @@ test('candidate permissions', async t => {
     await assertFails(bob(shared).remove())
     await alice(shared).remove()
     await assertFails(dm('games/g/claimed/a').remove())
-    await dm('games/g').update({'claimed/a':null,'approved/a':null})
+    await dm('games/g').update({ 'claimed/a': null, 'approved/a': null })
     await bob('games/g/claimed/a').set('bob')
     await assertFails(read(alice(sheet)))
     await assertFails(read(bob(sheet)))
@@ -81,17 +84,22 @@ test('candidate permissions', async t => {
   })
   await t.test('initiative is scoped, validated and resettable by DM', async () => {
     const path = 'games/g/inits/a'
-    await bob(path).set({v:12,t:123})
+    await bob(path).set({ v: 12, t: 123 })
     await assertFails(read(alice(path)))
-    await assertFails(alice(path).set({v:1,t:123}))
-    for (const x of [{v:61,t:1},{v:1.5,t:1},{v:1,t:'x'},{v:1,t:2,x:true}])
+    await assertFails(alice(path).set({ v: 1, t: 123 }))
+    for (const x of [
+      { v: 61, t: 1 },
+      { v: 1.5, t: 1 },
+      { v: 1, t: 'x' },
+      { v: 1, t: 2, x: true },
+    ])
       await assertFails(bob(path).set(x))
     await assertSucceeds(read(dm('games/g/inits')))
     await dm('games/g/inits').remove()
   })
 })
 
-test('self-release revokes access and removes excerpts without a connected DM', async t => {
+test('self-release revokes access and removes excerpts without a connected DM', async (t) => {
   const { dm, alice, bob } = await setup(t, 'database.rules.json')
   await dm('games/g/approved/a').set('alice')
   await alice('games/g/shared/a').set('excerpt')
@@ -113,17 +121,23 @@ test('self-release revokes access and removes excerpts without a connected DM', 
   assert.equal((await alice('games/g/sheets/a').once('value')).val(), '{"nt":"private"}')
 })
 
-test('legacy stale approval cannot be reused by a direct reclaim', async t => {
-  const {dm, alice, env} = await setup(t, 'database.rules.json')
-  await env.withSecurityRulesDisabled(async ctx => {
+test('legacy stale approval cannot be reused by a direct reclaim', async (t) => {
+  const { dm, alice, env } = await setup(t, 'database.rules.json')
+  await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.database().ref('games/g').update({
-      'claimed/a':null, 'approved/a':'alice', 'shared/a':'old excerpt'
+      'claimed/a': null,
+      'approved/a': 'alice',
+      'shared/a': 'old excerpt',
     })
   })
   await assertFails(alice('games/g/claimed/a').set('alice'))
-  await assertSucceeds(alice('games/g').update({
-    'claimed/a':'alice', 'approved/a':null, 'shared/a':null
-  }))
+  await assertSucceeds(
+    alice('games/g').update({
+      'claimed/a': 'alice',
+      'approved/a': null,
+      'shared/a': null,
+    }),
+  )
   await assertFails(alice('games/g/sheets/a').once('value'))
   assert.equal((await dm('games/g/approved/a').once('value')).exists(), false)
 })

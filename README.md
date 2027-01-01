@@ -3,8 +3,8 @@
 [Preview](https://ayalciobotaru.github.io/Ravenloft-test/) uses **ravenloft-test-ayal**.
 [Production](https://mosborne1009.github.io/Ravenloft/) uses **dnd-app-58c89**.
 Keep main and the live Firebase project outside preview development. Never merge
-the test branch wholesale into production. Its config.js intentionally disables
-sharing until the preview build generates test-config.js. No cold offline startup.
+the test branch wholesale into production. The development server has sharing
+disabled. Only the preview build generates test-config.js. No cold offline startup.
 
 ## Development and checks
 
@@ -13,11 +13,14 @@ Use Node 24, npm and Java 25+. From this branch run
 ```sh
 npm ci
 npx playwright install chromium --only-shell
+npm run check
 npm test
 node build-test.mjs dist-local
 ```
 
-Serve dist-local with a local static server for manual testing. Use a **new**
+Use `npm run dev` for local development on loopback. Open the URL Vite
+prints. TypeScript source requires Vite. For shared testing, serve dist-local
+with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist-local`. Use a **new**
 output folder per build. The builder refuses existing folders to avoid stale
 production files. Manual sharing connects to test Firebase. Use synthetic data.
 
@@ -34,11 +37,11 @@ and reclaim. These checks do not exercise the external CDN or live accounts.
 ## Preview release
 
 1. Push reviewed changes to test-build. [Source CI](https://github.com/Mosborne1009/Ravenloft/actions/workflows/test-build.yml)
-   runs the full suite and builds the static artifact. It has no deployment credentials.
+   checks types, lint and formatting, runs the full suite and builds the static artifact.
 2. The [preview workflow](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml)
    checks the branch tip on dispatch, pushes to preview and a 15-minute
    schedule. GitHub can delay scheduled runs. It requires a successful push run for that exact
-   revision, rebuilds from that commit without npm dependencies and publishes
+   revision, installs locked dependencies, rebuilds that commit and publishes
    only the generated site. Check version.txt on the preview for the source SHA.
 3. If a check fails, inspect the failing run. Fix forward or revert the
    affected test-build change with a new commit. Run the checks again.
@@ -106,7 +109,7 @@ Preserve the 2024 baseline with house rules. Natural 20 on a death save
 grants two successes and natural 1 two failures. Graze counts as a miss.
 Friendly fire is excluded from offensive totals.
 
-[Combat tests](test/combat.spec.mjs) load the checkout HTML with fresh
+[Combat tests](test/combat.spec.mjs) load an isolated Vite build with fresh
 browser storage, intercepted requests, seeded randomness and a paused clock.
 Run them alone with `npx playwright test test/combat.spec.mjs --workers=1`.
 The full `npm test` also checks competing DM timestamps in two browser
@@ -122,12 +125,34 @@ contexts against the emulators.
 - During ongoing DM sync, equal timestamps are ignored. The tests do not
   establish conflict resolution for concurrent offline edits.
 
-## Reference data
+## Build and UI architecture
 
-Serve the checkout over HTTP so browsers can load the ES modules in
-`data/`. For example, run `python3 -m http.server 8080 --bind 127.0.0.1`
-and visit [localhost](http://127.0.0.1:8080/). Raw checkout sharing stays
-disabled. Opening index.html as a local file can block module imports.
+- `npm run check` runs strict TypeScript checks on the typed combat and view
+  modules, ESLint and Prettier. Use `npm run format` to apply formatting.
+- `npm run test:unit` runs Vitest without cloud access or Java. The full
+  `npm test` adds Firebase rule tests and Playwright. Browser fixtures expose
+  selected bindings for characterization only. The release smoke test uses
+  the uninstrumented bundle at a Pages-style subpath.
+- `npm run build` makes an optimized preview in a fresh dist directory.
+  Use `npm run build -- path/to/new-folder` for additional builds. The
+  release wrapper verifies Firebase project metadata, browser storage
+  isolation and the absence of the test bridge. Do not publish raw Vite
+  output or place private files in public/. Static assets are copied as-is.
+- `src/main.js` owns application state and coordinates rendering, persistence
+  and multiplayer events. `src/style.css` contains shared styles. View
+  components in `views/` cover navigation, combat controls, dialogs and the
+  character sheet. Handlers use named data attributes and delegated events.
+  Keep inputs escaped and pass values as data, never inline JavaScript.
+
+The Phase 5 review retained native browser rendering. The interface has
+five DM tabs, player views and shared forms, all using one campaign state.
+Small reusable views address the duplication while preserving the focus
+and timing rules for multiplayer updates. Consider a framework again if
+independent screens need their own state or frequent full redraws begin
+disrupting input. The coordinator, Firebase adapters and runtime validation
+remain JavaScript. New typed code can be added incrementally.
+
+## Reference data
 
 - `monsters.mjs` holds default templates, features, encounters and initiative.
 - `actions.mjs` holds damage types, attacks, weapons, masteries and hints.
@@ -135,22 +160,21 @@ disabled. Opening index.html as a local file can block module imports.
 - `spells.mjs` holds spell records, aliases and condition presets.
 - `items.mjs` holds items and derives scroll choices from actions.
 
-The module script in index.html supplies the existing classic handlers with
-these tables before startup. Custom templates and encounters stay in the
-campaign. The preview builder copies the modules into dist/data.
+Vite bundles the reference tables imported by src/main.js. Custom templates
+and encounters stay in the campaign.
 
 ## Combat calculations
 
 The modules in `domain/` accept combat data and return results without
 writing storage, rendering or calling Firebase. Run their unit tests with
-`node --test test/domain.test.mjs`. The full `npm test` includes these tests.
+`npm run test:unit -- test/domain.test.mjs`. The full `npm test` includes these tests.
 
-- `health.mjs` calculates damage, healing, death saves and health status.
-- `turns.mjs` orders actors and advances turns, conditions and rounds.
-- `statistics.mjs` aggregates logs and builds victory summaries.
-- `snapshot.mjs` prepares the player combat snapshot and portrait keys.
+- `health.ts` calculates damage, healing, death saves and health status.
+- `turns.ts` orders actors and advances turns, conditions and rounds.
+- `statistics.ts` aggregates logs and builds victory summaries.
+- `snapshot.ts` prepares the player combat snapshot and portrait keys.
 
-The classic handlers in index.html apply changes, append log entries and
+The handlers in src/main.js apply changes, append log entries and
 call the existing save routine. The shared view includes lifetime stats,
 portraits, victory data and ready checks alongside the combat snapshot.
 
@@ -179,7 +203,7 @@ HTML or verify the identity of the sender.
   its undo history. Imports on shared DM devices can propagate. Campaign
   JSON still excludes separate character sheets, claims and DM credentials.
 
-Run `node --test test/campaign.test.mjs` for schema tests. The full
+Run `npm run test:unit -- test/campaign.test.mjs` for schema tests. The full
 `npm test` also checks browser recovery, import and emulator sync.
 
 ## Multiplayer services
@@ -194,7 +218,7 @@ Run `node --test test/campaign.test.mjs` for schema tests. The full
   upload. Invalid snapshots and DM read or write failures pause DM sync.
   Export local changes before reloading. Simultaneous offline edits are
   still subject to device timestamps.
-- `domain/snapshot.mjs` builds the shared view, including the leaderboard,
+- `domain/snapshot.ts` builds the shared view, including the leaderboard,
   visible portraits and ready check.
 
 **Switch character** and DM **Release** clear the old claim, sheet approval
@@ -203,5 +227,5 @@ Private sheet contents remain intact. A failed switch leaves the old claim
 in place. Refresh older tabs before changing characters. The updated rules
 reject a release that would leave an approval or excerpt behind.
 
-Run `node --test test/services.test.mjs` for the isolated service checks.
+Run `npm run test:unit -- test/services.test.mjs` for the isolated service checks.
 The full `npm test` exercises the browser and Firebase emulators together.

@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-local
+test-results
+published-preview
+staging
+.firebase
+package-lock.json
+*.local.json
+data/
+*.md
+*.rules.json
+test-firebase.json
+firebase.test.json

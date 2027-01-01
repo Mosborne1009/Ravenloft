@@ -26,7 +26,7 @@ export function openMirror(name) {
   async function set(json, time = 0) {
     const db = await database
     if (!db) return false
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       const tx = db.transaction('k', 'readwrite')
       const store = tx.objectStore('k')
       store.put(json, 's')
@@ -49,24 +49,37 @@ export function writeLocal(key, json, time) {
 }
 
 function hasData(state) {
-  return state.cur || state.party.length || state.battles.length ||
-    [state.tpl, state.enc, state.loot, state.img].some(map => map && Object.keys(map).length)
+  return (
+    state.cur ||
+    state.party.length ||
+    state.battles.length ||
+    [state.tpl, state.enc, state.loot, state.img].some((map) => map && Object.keys(map).length)
+  )
 }
 
 export async function restore(key, mirror) {
-  let raw, time = 0
+  let raw,
+    time = 0
   try {
     raw = localStorage.getItem(key)
     time = Number(localStorage.getItem(key + '_t')) || 0
-  } catch { /* IndexedDB can still be available. */ }
+  } catch {
+    /* IndexedDB can still be available. */
+  }
   let backup
-  try { backup = await mirror.read() }
-  catch { return { blocked: true, raw } }
+  try {
+    backup = await mirror.read()
+  } catch {
+    return { blocked: true, raw }
+  }
   let primary, secondary
   try {
     if (raw != null) primary = parseCampaign(raw)
-    if (!Number.isFinite(time) || time < 0 ||
-        (backup.time != null && (!Number.isFinite(backup.time) || backup.time < 0))) {
+    if (
+      !Number.isFinite(time) ||
+      time < 0 ||
+      (backup.time != null && (!Number.isFinite(backup.time) || backup.time < 0))
+    ) {
       throw new Error('Invalid save timestamp')
     }
     if (backup.json !== undefined) secondary = parseCampaign(backup.json)
@@ -75,8 +88,8 @@ export async function restore(key, mirror) {
     return { blocked: true, raw, mirror: backup.json }
   }
 
-  const useMirror = secondary && (!primary || backup.time > time ||
-    (!backup.time && !hasData(primary) && hasData(secondary)))
+  const useMirror =
+    secondary && (!primary || backup.time > time || (!backup.time && !hasData(primary) && hasData(secondary)))
   const state = useMirror ? secondary : primary || emptyCampaign()
   const timestamp = useMirror ? backup.time : primary ? time : 0
   if (primary || secondary) {

@@ -25,8 +25,9 @@ jobs:
           java-version: 25
       - run: npm ci
       - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run check
       - run: npm test
-      - run: node build-test.mjs
+      - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
           name: critical-cowboy-test

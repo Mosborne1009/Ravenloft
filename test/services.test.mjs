@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 import { registerOwner } from '../services/firebase.mjs'
 import { createGame } from '../services/game.mjs'
 import { createDMSync } from '../services/sync.mjs'
 import { emptyCampaign } from '../schemas/campaign.mjs'
-import { liveView } from '../domain/snapshot.mjs'
+import { liveView } from '../domain/snapshot.ts'
 
 test('a returning DM must prove ownership even when key creation is denied', async () => {
   const writes = []
-  const client = { uid: 'dm', async set(path, value) {
-    writes.push(path)
-    if (!path.startsWith('owners/') || value !== 'fixture') throw Error('Denied')
-  } }
+  const client = {
+    uid: 'dm',
+    async set(path, value) {
+      writes.push(path)
+      if (!path.startsWith('owners/') || value !== 'fixture') throw Error('Denied')
+    },
+  }
   assert.equal(await registerOwner(client, 'game', null), false)
   assert.deepEqual(writes, [])
   assert.equal(await registerOwner(client, 'game', 'fixture'), true)
@@ -21,16 +24,24 @@ test('a returning DM must prove ownership even when key creation is denied', asy
 
 test('player watches public channels and one sheet, ignoring callbacks after unsubscribe', () => {
   const subscriptions = new Map()
-  const game = createGame({
-    on(path, receive, deny) {
-      subscriptions.set(path, { receive, deny })
-      return () => subscriptions.delete(path)
-    }
-  }, 'room', false)
+  const game = createGame(
+    {
+      on(path, receive, deny) {
+        subscriptions.set(path, { receive, deny })
+        return () => subscriptions.delete(path)
+      },
+    },
+    'room',
+    false,
+  )
   const stop = game.subscribe({})
   assert.deepEqual([...subscriptions.keys()], ['games/room/live', 'games/room/party', 'games/room/claimed'])
   const data = []
-  const cancel = game.watchSheet('p', sheet => data.push(sheet), () => data.push('denied'))
+  const cancel = game.watchSheet(
+    'p',
+    (sheet) => data.push(sheet),
+    () => data.push('denied'),
+  )
   const sheet = subscriptions.get('games/room/sheets/p')
   sheet.receive('{"max":16}')
   sheet.receive('invalid')
@@ -44,14 +55,27 @@ test('player watches public channels and one sheet, ignoring callbacks after uns
 
 test('published party and live payloads exclude DM-only fields and hidden portraits', async () => {
   const writes = []
-  const game = createGame({ async set(path, value) { writes.push([path, JSON.parse(value.j)]) } }, 'room', true)
+  const game = createGame(
+    {
+      async set(path, value) {
+        writes.push([path, JSON.parse(value.j)])
+      },
+    },
+    'room',
+    true,
+  )
   const state = emptyCampaign()
   state.party.push({ id: 'a', name: 'Ash', max: 14, rs: 'private' })
   state.img = { Wolf: 'private' }
-  state.cur = { round: 1, log: [], rc: true, cs: [
-    { id: '1', type: 'pc', pid: 'a', name: 'Ash', rdy: true, hp: 14, max: 14, conds: [] },
-    { id: '2', type: 'en', name: 'Wolf', hn: true, hp: 7, max: 11, note: 'private', conds: [] }
-  ] }
+  state.cur = {
+    round: 1,
+    log: [],
+    rc: true,
+    cs: [
+      { id: '1', type: 'pc', pid: 'a', name: 'Ash', rdy: true, hp: 14, max: 14, conds: [] },
+      { id: '2', type: 'en', name: 'Wolf', hn: true, hp: 7, max: 11, note: 'private', conds: [] },
+    ],
+  }
   for (let i = 0; i < 2; i++) {
     game.publishParty(state.party)
     game.publishLive(liveView(state, true))
@@ -65,26 +89,55 @@ test('published party and live payloads exclude DM-only fields and hidden portra
 })
 
 function fixture() {
-  const events = [], writes = []
+  const events = [],
+    writes = []
   const state = emptyCampaign()
-  let receive, timer, time = 10
-  const sync = createDMSync({
-    onDM(callback) { receive = callback },
-    async writeDM(record) { writes.push(record) }
-  }, {
-    local: () => ({ state, time, device: 'local' }),
-    adopt(data, stamp) { time = stamp; events.push('adopt') },
-    subscribe() { events.push('subscribe') },
-    publish() { events.push('publish') },
-    pause() { events.push('pause') }
-  }, {
-    setTimeout(callback, ms) { assert.equal(ms, 600); timer = callback; return callback },
-    clearTimeout(id) { if (id === timer) timer = null }
-  })
+  let receive,
+    timer,
+    time = 10
+  const sync = createDMSync(
+    {
+      onDM(callback) {
+        receive = callback
+      },
+      async writeDM(record) {
+        writes.push(record)
+      },
+    },
+    {
+      local: () => ({ state, time, device: 'local' }),
+      adopt(data, stamp) {
+        time = stamp
+        events.push('adopt')
+      },
+      subscribe() {
+        events.push('subscribe')
+      },
+      publish() {
+        events.push('publish')
+      },
+      pause() {
+        events.push('pause')
+      },
+    },
+    {
+      setTimeout(callback, ms) {
+        assert.equal(ms, 600)
+        timer = callback
+        return callback
+      },
+      clearTimeout(id) {
+        if (id === timer) timer = null
+      },
+    },
+  )
   sync.start()
   return {
-    sync, events, writes, flush: () => timer?.(),
-    send: (t, d = 'other', j = JSON.stringify(state)) => receive({ t, d, j })
+    sync,
+    events,
+    writes,
+    flush: () => timer?.(),
+    send: (t, d = 'other', j = JSON.stringify(state)) => receive({ t, d, j }),
   }
 }
 
@@ -117,4 +170,10 @@ test('invalid DM snapshots pause writes, including pending uploads', () => {
   assert.equal(f.sync.active, false)
   assert.deepEqual(f.events, ['publish', 'subscribe', 'pause'])
   assert.deepEqual(f.writes, [])
+})
+
+test('a completed shared battle publishes the victory summary', () => {
+  const state = emptyCampaign()
+  state.cur = { round: 2, won: true, cs: [{ type: 'en', name: 'Wolf', hp: 0, max: 11 }], log: [] }
+  assert.deepEqual(liveView(state, true).victory, { rounds: 2, en: 1, fl: 0, rows: [] })
 })

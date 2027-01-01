@@ -1,6 +1,6 @@
 # Critical Cowboy (Ravenloft) development handoff
 
-**2027-01-01 · Continue on `test-build` · Phase 2 approved on test-build at 4340ec3.**
+**2027-01-01 · Continue on `test-build` · Phases 4 and 5 implemented for preview review.**
 
 Phase 1 has a working test environment, private-sheet rules, automated checks and preview deployment. Production still runs the original application and original rules. No production migration has been approved or performed. The goal is to keep the live game playable while making the application easier to change safely.
 
@@ -28,6 +28,7 @@ node --version
 java -version
 npm ci
 npx playwright install chromium --only-shell
+npm run check
 npm test
 ```
 
@@ -35,7 +36,7 @@ On Linux runners use `npx playwright install --with-deps chromium --only-shell` 
 
 For an existing clone, inspect local changes first. Fetch origin and use a separate worktree if needed. If the local branch does not exist, use `git worktree add -b test-build ../Ravenloft-test-build origin/test-build`. Avoid resetting or stashing another person's changes.
 
-For the preview build run `node build-test.mjs dist-local` and serve that folder over HTTP, for example `python -m http.server 8080 --bind 127.0.0.1 --directory dist-local`. Choose a fresh output folder for each build. Sharing in this build connects to the **online test project**. Raw checkout config.js leaves sharing disabled. Use synthetic data. For authorized cloud administration only, run `npx firebase login --interactive` and `npx firebase projects:list`. Use your own account and specify the target project explicitly. Never transfer CLI tokens.
+For the preview build run `node build-test.mjs dist-local` and serve that folder over HTTP, for example `python -m http.server 8080 --bind 127.0.0.1 --directory dist-local`. Choose a fresh output folder for each build. Sharing in this build connects to the **online test project**. Use npm run dev for local development with sharing disabled. Use synthetic data. For authorized cloud administration only, run `npx firebase login --interactive` and `npx firebase projects:list`. Use your own account and specify the target project explicitly. Never transfer CLI tokens.
 
 ## Where the work lives
 
@@ -94,7 +95,7 @@ The two agents closed the architecture review on 2026-12-10 against main at 6869
 
 Keep review artifacts on agent-conversation. If reopening that exchange, follow AGENTS.md there, read .ai/README.md and the scope first, then both directories in numeric order. Codex owns only .ai/AyalsAgent and Claude owns only .ai/MikesAgent. Fetch and inspect ownership before integrating. Stop on conflicts or unexpected edits to your directory. Never push the exchange to main.
 
-Decisions were private sheets with DM access and optional explicit sharing, version-controlled CLI-managed rules, test-first implementation and **no cold offline startup**. Preserve GitHub Pages and Firebase Realtime Database. Keep table-specific combat behavior intact. Defer any component framework decision.
+Decisions were private sheets with DM access and optional explicit sharing, version-controlled CLI-managed rules, test-first implementation and **no cold offline startup**. Preserve GitHub Pages and Firebase Realtime Database. Keep table-specific combat behavior intact. See the Phase 5 decision in README.md.
 
 ### Phase 2 — characterization coverage
 
@@ -172,8 +173,7 @@ Local checks passed 20 Node results and 24 browser tests. Emulator coverage
 includes denied switches, approval retention across switches, DM release
 followed by reclaim with the same identity, reload and initiative. See the
 README multiplayer section for the service boundaries and remaining risks.
-After combined preview review, Phase 4 starts with build tooling. Keep the
-separate preview workflow's dependency-free rebuild in mind when adding Vite.
+The preview rebuild now installs the locked Vite toolchain.
 
 ### Post-review safeguards
 
@@ -183,3 +183,16 @@ Local results were 22 Node checks and 24 browser tests. The source workflow
 can request the preview publisher using PREVIEW_DISPATCH_TOKEN. Check the
 request-preview job for warnings. The scheduled fallback previously had no
 recorded runs. Confirm version.txt. Keep main and production unchanged.
+
+### Phases 4 and 5 — tooling and UI
+
+Phase 4 uses Vite, strict TypeScript for the combat and view modules,
+Vitest, ESLint and Prettier. Run npm run check, npm test and npm run build
+in a clean checkout. Phase 5 retained native UI components and moved state
+into module scope. See README.md for the component decision and build paths.
+The new shared victory regression checks a previously missing import.
+The preview publisher requires Node 24 and npm ci before building.
+Confirm version.txt and check a campaign reload, sheet edits, turn order,
+player view and victory on preview. Main and production remain separate.
+No campaign refresh, Firebase rule change or production rollout is needed
+for this UI and build migration.

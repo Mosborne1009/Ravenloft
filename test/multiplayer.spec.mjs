@@ -21,12 +21,23 @@ test.beforeAll(async () => {
   execFileSync(process.execPath, ['build-test.mjs', out])
   await new Promise(resolve=>server.listen(4173,'127.0.0.1',resolve))
 })
-test.afterAll(() => {server.close();rmSync(dir, {recursive:true, force:true})})
+// Manually opened DM/player sessions keep requesting assets on sync events.
+// Close them before the generated site disappears.
+const sessions = new Set()
+test.afterEach(async () => {
+  await Promise.all([...sessions].map(context => context.close()))
+  sessions.clear()
+})
+test.afterAll(async () => {
+  await new Promise(resolve => server.close(resolve))
+  rmSync(dir, {recursive:true, force:true})
+})
 
 // Serve the generated page entirely from local files. Intercept SDK imports
 // before initialization so even the first anonymous login stays local.
 async function open(browser, url) {
   const page = await browser.newPage({ serviceWorkers: 'block' })
+  sessions.add(page.context())
   page.setDefaultTimeout(7000)
   page.on('dialog', d => d.accept())
   page.on('pageerror', e => { throw e })

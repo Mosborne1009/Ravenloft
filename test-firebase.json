@@ -1,0 +1,11 @@
+{
+  "projectId": "ravenloft-test-ayal",
+  "appId": "1:181679766518:web:6c942e1b0dbe4ff98625d7",
+  "databaseURL": "https://ravenloft-test-ayal-default-rtdb.firebaseio.com",
+  "storageBucket": "ravenloft-test-ayal.firebasestorage.app",
+  "apiKey": "AIzaSyBdC8xB88x0A9diNrpLgvpJk-Zb3tJLIBY",
+  "authDomain": "ravenloft-test-ayal.firebaseapp.com",
+  "messagingSenderId": "181679766518",
+  "projectNumber": "181679766518",
+  "version": "2"
+}

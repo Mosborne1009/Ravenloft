@@ -219,13 +219,38 @@ function fillLoot(){LB.forEach(x=>{if(!x.d)x.d=lootDesc(x.n)});lbR()}
 const myPid=()=>NETA?(Object.keys(CL).find(p=>CL[p]==UID)||null):null;
 function syncSheets(){let ch=false;for(const pid in SH){const s=SH[pid],p=S.party.find(x=>x.id==pid);if(!p||!s)continue;['max','ac','pp','dc','sp'].forEach(k=>{if(s[k]!=null&&s[k]!==''&&p[k]!==s[k]){p[k]=s[k];ch=true}});if(s.rs!=null&&p.rs!==s.rs){p.rs=s.rs;ch=true}}if(ch)sv()}
 function pubParty(){if(!NETA||!ISDM||!SYNC)return;const j=JSON.stringify(S.party.map(p=>({id:p.id,n:p.name})));if(j===PK)return;PK=j;NETA.set(B()+'party',{j}).catch(()=>{PK=''})}
+let sheetStop=null,sheetReady=false,sheetError=false;
+function watchMySheet(){
+  sheetStop?.();sheetStop=null;
+  clearTimeout(shT);
+  if(document.activeElement?.id?.startsWith('sh_'))document.activeElement.blur();
+  SH={};SHM='';sheetReady=false;sheetError=false;
+  const pid=myPid();
+  if(!pid)return;
+  const denied=()=>{
+    if(pid!==myPid())return;
+    document.activeElement?.blur();clearTimeout(shT);
+    SH={};sheetReady=false;sheetError=true;render()
+  };
+  sheetStop=NETA.on(B()+'sheets/'+pid,value=>{
+    if(pid!==myPid())return;
+    try{SH[pid]=value?JSON.parse(value):{}}catch{return denied()}
+    sheetReady=true;sheetError=false;render()
+  },denied)
+}
+async function approveSheet(pid){
+  const uid=CL[pid];
+  if(!uid||!ISDM||!confirm('Give the current claimant access to all existing notes and inventory? Verify their identity first.'))return;
+  try{await NETA.set(B()+'approved/'+pid,uid);alert('Approved. Ask the player to tap Check access.')}
+  catch{alert('Unable to approve sheet access.')}
+}
 async function claim(pid){if(!pid||!NETA)return;if(CL[pid]&&CL[pid]!=UID)return alert('That character is already claimed. Ask the DM to release it.');const old=myPid();try{await NETA.set(B()+'claimed/'+pid,UID);if(old&&old!=pid)await NETA.remove(B()+'claimed/'+old)}catch(e){alert('Could not claim that character. It may already be taken.')}}
 async function unclaim(){const p=myPid();if(p)try{await NETA.remove(B()+'claimed/'+p)}catch(e){}}
 function pme(v){claim(v)}
 async function psub(){const el=document.getElementById('pi'),v=+el.value,mp=myPid();if(el.value===''||isNaN(v))return alert('Enter your initiative number.');if(!mp)return alert('Pick your character first.');try{await NETA.set(B()+'inits/'+mp,{v:Math.max(-10,Math.min(60,Math.round(v))),t:NETA.ts()})}catch(e){alert('Could not send. Check your connection and try again.')}}
-function shSave(){const pid=myPid();if(!pid||!NETA)return;const o={...(SH[pid]||{}),pid,u:Date.now()};['cls','rs','atk','inv','nt'].forEach(k=>{const e=document.getElementById('sh_'+k);if(e)o[k]=e.value});['max','ac','sp','pp','dc','lvl'].forEach(k=>{const e=document.getElementById('sh_'+k);if(!e)return;const v=+e.value;if(e.value!==''&&!isNaN(v))o[k]=v;else delete o[k]});SH[pid]=o;clearTimeout(shT);shT=setTimeout(()=>{NETA.set(B()+'sheets/'+pid,JSON.stringify(SH[pid])).then(()=>{SHM='Saved ✔'},()=>{SHM='Could not save'})},300)}
+function shSave(){if(!ISDM&&!sheetReady)return;const pid=myPid();if(!pid||!NETA)return;const o={...(SH[pid]||{}),pid,u:Date.now()};['cls','rs','atk','inv','nt'].forEach(k=>{const e=document.getElementById('sh_'+k);if(e)o[k]=e.value});['max','ac','sp','pp','dc','lvl'].forEach(k=>{const e=document.getElementById('sh_'+k);if(!e)return;const v=+e.value;if(e.value!==''&&!isNaN(v))o[k]=v;else delete o[k]});SH[pid]=o;clearTimeout(shT);shT=setTimeout(()=>{NETA.set(B()+'sheets/'+pid,JSON.stringify(SH[pid])).then(()=>{SHM='Saved ✔'},()=>{SHM='Could not save'})},300)}
 function ptab(t){pTab=t;render()}
-function relC(pid){dlg('Release this character?','',()=>{NETA.remove(B()+'claimed/'+pid).catch(()=>alert('Could not release.'))},'Release')}
+function relC(pid){dlg('Release this character?','',()=>{NETA.remove(B()+'approved/'+pid).then(()=>NETA.remove(B()+'claimed/'+pid)).catch(()=>alert('Could not release.'))},'Release')}
 function dmSheet(pid){const s=SH[pid]||{},p=S.party.find(x=>x.id==pid)||{},f=(k,l,t)=>`<label>${l}<input id=ds_${k} ${t?'type=number':''} value="${E(s[k]==null?'':s[k])}"></label>`,a=(k,l)=>`<label>${l}<textarea id=ds_${k} rows=3>${E(s[k]||'')}</textarea></label>`;dlg((p.name||'Character')+' – sheet',`<div class=g>${f('cls','Class')}${f('lvl','Level',1)}${f('max','Max HP',1)}${f('ac','AC',1)}${f('sp','Speed',1)}${f('pp','Passive Perc.',1)}${f('dc','Spell DC',1)}</div>${f('rs','Resistances')}${a('atk','Attacks & spells')}${a('inv','Inventory')}${a('nt','Notes')}`,async()=>{const g=k=>document.getElementById('ds_'+k).value,o={...s,pid,cls:g('cls'),rs:g('rs'),atk:g('atk'),inv:g('inv'),nt:g('nt'),u:Date.now()};['max','ac','sp','pp','dc','lvl'].forEach(k=>{const v=+g(k);if(g(k)!==''&&!isNaN(v))o[k]=v;else delete o[k]});try{await NETA.set(B()+'sheets/'+pid,JSON.stringify(o))}catch(er){alert('Could not save.')}},'Save')}
 function pcont(){pdone=true;render()}
 /* ================= shared game (Firebase) ================= */
@@ -247,7 +272,7 @@ if(!A&&!window.FB_CONFIG.databaseURL){NETERR='config.js has no databaseURL. Crea
 if(!A){
 const v='https://www.gstatic.com/firebasejs/13.2.0/firebase-',[fa,fu,fd]=await Promise.all([import(v+'app.js'),import(v+'auth.js'),import(v+'database.js')]);
 const app=fa.initializeApp(window.FB_CONFIG),db=fd.getDatabase(app),cred=await fu.signInAnonymously(fu.getAuth(app));
-A={uid:cred.user.uid,set:(p,x)=>fd.set(fd.ref(db,p),x),remove:p=>fd.remove(fd.ref(db,p)),on:(p,cb)=>fd.onValue(fd.ref(db,p),s=>cb(s.val()),()=>{}),ts:()=>fd.serverTimestamp()}}
+A={uid:cred.user.uid,set:(p,x)=>fd.set(fd.ref(db,p),x),remove:p=>fd.remove(fd.ref(db,p)),on:(p,cb,fail=()=>{})=>fd.onValue(fd.ref(db,p),s=>cb(s.val()),fail),ts:()=>fd.serverTimestamp()}}
 UID=A.uid;
 if(KEY){
 await A.set('dmkeys/'+GID+'/'+KEY,true).catch(()=>{});
@@ -256,8 +281,13 @@ NETA=A;const bp=B();
 const subs=()=>{
 A.on(bp+'live',v=>{let d=null;try{d=v&&JSON.parse(v.j)}catch(e){}P=d&&!d.off?d:null;if(mode=='pl')render()});
 A.on(bp+'party',v=>{try{PL=v?JSON.parse(v.j):[]}catch(e){PL=[]}render()});
-A.on(bp+'claimed',v=>{CL=v||{};render()});
-A.on(bp+'sheets',v=>{SH={};for(const k in v||{}){try{SH[k]=JSON.parse(v[k])}catch(e){}}if(ISDM)syncSheets();render()});
+A.on(bp+'claimed',v=>{
+  const previous=myPid();
+  CL=v||{};
+  if(!ISDM&&previous!==myPid())watchMySheet();
+  render()
+});
+if(ISDM)A.on(bp+'sheets',v=>{SH={};for(const k in v||{}){try{SH[k]=JSON.parse(v[k])}catch(e){}}if(ISDM)syncSheets();render()});
 if(ISDM)A.on(bp+'inits',v=>{INITS=v||{};applyInits()})};
 A.on('.info/connected',v=>{CONN=!!v;render()});
 /* the DM's own data syncs first, so an out-of-date device never overwrites a newer one */
@@ -330,7 +360,7 @@ return`<div class=card id=tform><h3>${et?'Editing enemy: '+E(et):'Custom enemy'}
 function setHP(id){const p=S.party.find(x=>x.id==id),v=Math.max(0,Math.min(p.max,Math.floor(+$('#ph'+id).value||0)));p.hp=v;if(v>0)p.dead=0;if(S.cur)S.cur.cs.forEach(x=>{if(x.pid==id){x.hp=v;if(v>0){x.dead=0;x.ok=0;x.fl=0;x.stab=0}}});sv()}
 function restAll(){dlg('Long rest?','Everyone in the party returns to full HP and death saves reset.',()=>{S.party.forEach(p=>{p.hp=p.max;p.dead=0});if(S.cur)S.cur.cs.forEach(x=>{if(x.type=='pc'){x.hp=x.max;x.dead=0;x.ok=0;x.fl=0;x.stab=0;x.temp=0}});sv()},'Rest')}
 function party(){
-const on=NETA&&ISDM,rows=on?S.party.map(p=>{const u=CL[p.id],sh=SH[p.id]||{};return`<div class=r><span><b>${E(p.name)}</b> <span class=mu>• ${u?'claimed':'unclaimed'}${sh.cls?' · '+E(sh.cls)+(sh.lvl?' '+sh.lvl:''):''}</span></span><span><button onclick="dmSheet('${p.id}')">Sheet</button>${u?` <button onclick="relC('${p.id}')">Release</button>`:''}</span></div>`}).join(''):'';
+const on=NETA&&ISDM,rows=on?S.party.map(p=>{const u=CL[p.id],sh=SH[p.id]||{};return`<div class=r><span><b>${E(p.name)}</b> <span class=mu>• ${u?'claimed':'unclaimed'}${sh.cls?' · '+E(sh.cls)+(sh.lvl?' '+sh.lvl:''):''}</span></span><span><button onclick="dmSheet('${p.id}')">Sheet</button>${u?` <button onclick="approveSheet('${p.id}')">Approve sheet</button><button onclick="relC('${p.id}')">Release</button>`:''}</span></div>`}).join(''):'';
 return`<div class=card><h3>Add character</h3><div class=fl><label>Name<input id=pn></label><label>Max HP<input id=pm type=number inputmode=numeric></label><label>AC<input id=pa type=number inputmode=numeric></label><label>Passive Perception<input id=pp type=number inputmode=numeric></label><label>Spell save DC<input id=pd type=number inputmode=numeric></label><label>Speed (ft)<input id=ps type=number inputmode=numeric></label></div><label>Resistances / notes<input id=pr></label><button class=p onclick=addP()>Add</button></div>`
 +(S.party.length?`<div class=card><h3>Party health</h3>${S.party.map(p=>{const h=p.hp==null?p.max:Math.min(p.hp,p.max),f=p.max?h/p.max:0;return`<div style='margin:8px 0'><div class=r><span><b>${E(p.name)}</b> ${p.dead?'<span class=mu>☠ dead</span>':''}</span><span>HP <input type=number inputmode=numeric id=ph${p.id} value=${p.dead?0:h} style='width:64px'> / ${p.max} <button onclick="setHP('${p.id}')">Set</button></span></div><div style='height:8px;background:#0b0c10;border-radius:4px;overflow:hidden'><i style='display:block;height:100%;width:${Math.round(f*100)}%;background:${col(f)}'></i></div></div>`}).join('')}<div class=r><button class=p onclick=restAll()>Long rest: everyone to full HP</button></div><div class=mu>Current HP carries from fight to fight and updates as you apply damage and healing.</div></div>`:'')
 +S.party.map(p=>{const s=pst(p);return`<div class=card><div class=r><span>${avH((S.img||{})[p.name],p.name,'pc')}<b>${E(p.name)}</b> <span class=mu>${p.max} max HP · AC ${p.ac}</span>${s?`<div class=mu>${s}</div>`:''}</span><span><button data-k="${E(p.name)}" onclick=pickImg(this.dataset.k)>📷</button> <button onclick="edP('${p.id}')">Edit</button> <button onclick="rmP('${p.id}')">✕</button></span></div></div>`}).join("")
@@ -344,7 +374,7 @@ function claimUI(){const o=PL.filter(x=>!CL[x.id]||CL[x.id]==UID);return`<label>
 function readyH(){const rc=P.rc,mp=myPid(),me=rc.find(x=>x.id==mp),pick=mp?`<div class=r><span>Playing <b>${E(((rc.find(x=>x.id==mp)||PL.find(x=>x.id==mp))||{}).n||'')}</b></span><button onclick=unclaim()>Not me</button></div>`:claimUI();return`<div class=card style='border-color:#c9a24a;text-align:center'><h3>⚔ Roll for initiative!</h3><div class=mu>The DM has called for initiative.</div></div><div class=card>${pick}<div class=r><input id=pi type=number inputmode=numeric placeholder='Your initiative total' value="${E(PI)}" oninput='PI=this.value' style='flex:1'><button class=p onclick=psub()>Submit</button></div>${me&&me.ok?'<div style="color:#3fa34d">✔ Locked in. You can resubmit to change it.</div>':''}</div><div class=card><h3>Party</h3>${rc.map(x=>`<div class=r><span>${x.ok?'<b style="color:#3fa34d">✔</b>':'<span class=mu>⏳</span>'} ${E(x.n)}</span><span class=mu>${x.ok?'Ready':'Waiting…'}</span></div>`).join('')}</div>`}
 const waitH=m=>`<div class=card style='text-align:center;padding:20px 10px'><div style="width:220px;height:220px;margin:0 auto 12px;border-radius:26px;overflow:hidden;background:#fdfbf9;border:3px solid #c9a24a;box-shadow:0 0 24px #8b1a2288"><img src="corgi-run.gif" alt="" width=220 height=220 style="display:block"></div><div class=mu>${m}</div></div>`;
 const fld=(k,l,v,t)=>`<label>${l}<input id=sh_${k} ${t?'type=number inputmode=numeric':''} value="${E(v==null?'':v)}" onchange=shSave()></label>`,ar=(k,l,v)=>`<label>${l}<textarea id=sh_${k} rows=3 onchange=shSave()>${E(v||'')}</textarea></label>`;
-function sheetH(){if(!NETA)return`<div class='card mu'>${NETERR?E(NETERR):'Character sheets need the shared game. Check your connection.'}</div>`;const pid=myPid();if(!pid)return`<div class=card><h3>Your character</h3>${claimUI()}</div>`;const s=SH[pid]||{},n=((PL.find(x=>x.id==pid))||{}).n||'Your character';return`<div class=card><h3>${E(n)}</h3><div class=mu>Your sheet. The DM can see and edit it, and your stats feed the combat tracker.</div><div class=g>${fld('cls','Class',s.cls)}${fld('lvl','Level',s.lvl,1)}${fld('max','Max HP',s.max,1)}${fld('ac','AC',s.ac,1)}${fld('sp','Speed (ft)',s.sp,1)}${fld('pp','Passive Perception',s.pp,1)}${fld('dc','Spell save DC',s.dc,1)}</div>${fld('rs','Resistances / immunities',s.rs)}${ar('atk','Attacks & spells',s.atk)}${ar('inv','Inventory',s.inv)}${ar('nt','Notes',s.nt)}<div class=r><span class=mu>${E(SHM)}</span><button onclick=unclaim()>Switch character</button></div></div>`}
+function sheetH(){if(!NETA)return`<div class='card mu'>${NETERR?E(NETERR):'Character sheets need the shared game. Check your connection.'}</div>`;const pid=myPid();if(!pid)return`<div class=card><h3>Your character</h3>${claimUI()}</div>`;if(!ISDM&&!sheetReady)return `<div class=card>${sheetError?'Ask the DM to approve this sheet, then check access.':'Checking sheet access…'} <button onclick="watchMySheet();render()">Check access</button>${claimUI()}</div>`;const s=SH[pid]||{},n=((PL.find(x=>x.id==pid))||{}).n||'Your character';return`<div class=card><h3>${E(n)}</h3><div class=mu>Your sheet. The DM can see and edit it, and your stats feed the combat tracker.</div><div class=g>${fld('cls','Class',s.cls)}${fld('lvl','Level',s.lvl,1)}${fld('max','Max HP',s.max,1)}${fld('ac','AC',s.ac,1)}${fld('sp','Speed (ft)',s.sp,1)}${fld('pp','Passive Perception',s.pp,1)}${fld('dc','Spell save DC',s.dc,1)}</div>${fld('rs','Resistances / immunities',s.rs)}${ar('atk','Attacks & spells',s.atk)}${ar('inv','Inventory',s.inv)}${ar('nt','Notes',s.nt)}<div class=r><span class=mu>${E(SHM)}</span><button onclick=unclaim()>Switch character</button></div></div>`}
 let PAL='',DEADX=false,DSX='',DSV=null,DSC=0,DPOP=0,DPV=null;
 function myC(){const pid=myPid();if(!pid||!P||!P.cs)return null;const n=((PL.find(x=>x.id==pid))||{}).n;return P.cs.find(c=>c.pc&&c.n==n)||null}
 function turnInfo(){const A=P.cs.filter(c=>!c.sk),i=A.findIndex(c=>c.id==P.turn),me=myC();let d=null;if(me&&i>=0){const j=A.findIndex(c=>c.id==me.id);if(j>=0)d=(j-i+A.length)%A.length}return{A,i,me,d}}

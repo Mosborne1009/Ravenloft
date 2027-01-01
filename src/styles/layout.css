@@ -1,0 +1,92 @@
+.dh {
+  display: inline-block;
+  min-width: 30px;
+  min-height: 30px;
+  line-height: 30px;
+  text-align: center;
+  font-size: 20px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 2px 8px 2px 0;
+  color: #c9a24a;
+}
+.dgg {
+  opacity: 0.55;
+}
+.dtg {
+  box-shadow: 0 -3px 0 #c9a24a;
+}
+.dtg.dta {
+  box-shadow: 0 3px 0 #c9a24a;
+}
+.card {
+  background: linear-gradient(#1b1214, #140d0f);
+  border-color: #4a2a2e;
+}
+.card.turn {
+  border-color: #c43a44;
+  box-shadow: 0 0 14px #8b1a2299;
+}
+button,
+input,
+select,
+textarea {
+  background: #241518;
+  border-color: #4a2a2e;
+}
+button.p {
+  background: #8b1a22;
+  border-color: #b3333c;
+}
+.tabs {
+  background: #120a0c;
+  border-top-color: #4a2a2e;
+}
+.tabs button {
+  padding: 14px 2px;
+  font-size: 13px;
+}
+.tabs button.on {
+  border-top-color: #c43a44;
+  color: #e8d9b8;
+}
+.ch {
+  background: #3a2024;
+}
+.mu {
+  color: #a8929a;
+}
+.dn {
+  opacity: 0.5;
+}
+.ch small {
+  opacity: 0.7;
+  font-size: 11px;
+}
+.fl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+}
+.fl label {
+  margin: 0;
+}
+.fl input,
+.fl select,
+.fl input[type='number'] {
+  width: 100%;
+  min-width: 0;
+}
+.card input,
+.card select,
+.card textarea {
+  min-width: 0;
+}
+.ov label input[type='number'] {
+  width: 100%;
+}
+.r > input:not([type='checkbox']) {
+  flex: 1 1 110px;
+}

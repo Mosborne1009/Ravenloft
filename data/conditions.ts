@@ -1,6 +1,6 @@
 // Condition descriptions and quick picks.
 
-export const FX = {
+export const FX: Record<string,string> = {
   "poisoned": "Disadvantage on attack rolls and ability checks.",
   "prone": "Can only crawl, or spend half its Speed to stand up. Disadvantage on its attack rolls. Attack rolls against it have Advantage if the attacker is within 5 ft, otherwise Disadvantage.",
   "stunned": "Incapacitated; automatically fails Strength and Dexterity saves; attack rolls against it have Advantage.",

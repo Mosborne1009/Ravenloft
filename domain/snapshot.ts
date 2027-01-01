@@ -79,3 +79,8 @@ export function liveView(state: Campaign, sharing: boolean) {
     : null
   return { ...view, ls, gfx: state.gfx || null, im, chest: null, victory: victoryData, rc }
 }
+
+type Shared = Extract<ReturnType<typeof liveView>, { ls: unknown }>
+export type Live = Omit<Shared, 'none'> & Partial<ReturnType<typeof snapshot>> & { none?: number }
+export type Character = ReturnType<typeof snapshot>['cs'][number]
+export type PlayerCharacter = Extract<Character, { pc: number }>

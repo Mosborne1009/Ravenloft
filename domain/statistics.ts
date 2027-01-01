@@ -1,5 +1,5 @@
 import type { Battle, Party, LogEntry } from './model.ts'
-import { AC } from '../data/actions.mjs'
+import { AC } from '../data/actions.ts'
 
 interface Counters {
   dmg: number

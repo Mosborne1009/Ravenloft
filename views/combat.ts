@@ -4,7 +4,7 @@ import { fraction } from '../domain/health.ts'
 import { escapeText } from './text.ts'
 export const healthColor = (value: number) => (value > 0.5 ? '#3fa34d' : value > 0.25 ? '#d4a72c' : '#c0392b')
 
-export function healthBar(actor: Actor) {
+export function healthBar(actor: Pick<Actor, 'hp' | 'max'>) {
   const ratio = fraction(actor)
   return `<div class=hp><i style="width:${Math.round(ratio * 100)}%;background:${healthColor(ratio)}"></i></div>`
 }

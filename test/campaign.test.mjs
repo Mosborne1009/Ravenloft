@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { migrateCampaign, parseCampaign, mergeLibrary } from '../schemas/campaign.mjs'
+import { migrateCampaign, parseCampaign, mergeLibrary } from '../schemas/campaign.ts'
 
 // Synthetic unversioned export using the c764c8b campaign layout.
 const legacy = {

@@ -1,13 +1,26 @@
-import { parseCampaign } from '../schemas/campaign.mjs'
+import { parseCampaign } from '../schemas/campaign.ts'
 
 // Resolve the first DM snapshot before subscribing to party and sheet changes.
 // Validation also applies to older records so a newer local save cannot
 // overwrite a shared format this client doesn't understand.
-export function createDMSync(game, hooks, clock = globalThis) {
+import type { Campaign } from '../domain/model.ts'
+import type { createGame, SaveRecord } from './game.ts'
+interface Hooks {
+  local(): { state: Campaign; time: number; device: string }
+  pause(reason: string): void
+  adopt(state: Campaign, time: number): void
+  publish(): void
+  subscribe(): void
+}
+export function createDMSync(
+  game: Pick<ReturnType<typeof createGame>, 'writeDM' | 'onDM'>,
+  hooks: Hooks,
+  clock = globalThis,
+) {
   let ready = false
   let paused = false
-  let timer
-  function pause(reason) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function pause(reason: string) {
     if (paused) return
     paused = true
     clock.clearTimeout(timer)
@@ -25,7 +38,7 @@ export function createDMSync(game, hooks, clock = globalThis) {
     }, 600)
   }
 
-  function receive(record) {
+  function receive(record: SaveRecord | null) {
     if (paused) return
     let incoming
     if (record != null) {
@@ -38,10 +51,10 @@ export function createDMSync(game, hooks, clock = globalThis) {
     }
     const first = !ready
     const { time, device } = hooks.local()
-    const newer = incoming && record.t > time && (first || record.d !== device)
+    const newer = record && incoming && record.t > time && (first || record.d !== device)
     if (!first && !newer) return
     ready = true
-    if (newer) {
+    if (newer && incoming && record) {
       clock.clearTimeout(timer)
       hooks.adopt(incoming, record.t)
     } else {

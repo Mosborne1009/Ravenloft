@@ -18,7 +18,7 @@ export const TYPES = [
   "Other"
 ]
 
-export const AC = {
+export const AC: Record<string,{n:string,t:string,s:boolean}> = {
   "fire bolt": {"n":"Fire Bolt","t":"Fire","s":true},
   "ray of frost": {"n":"Ray of Frost","t":"Cold","s":true},
   "sacred flame": {"n":"Sacred Flame","t":"Radiant","s":true},
@@ -113,7 +113,7 @@ export const AC = {
   "environment hazard": {"n":"Environment Hazard","t":"Other","s":false}
 }
 
-export const ACT = {
+export const ACT: Record<string,string> = {
   "Attack": "One attack roll with a weapon or an Unarmed Strike. Extra Attack and similar features add attacks, and you can move between them. You can equip or unequip one weapon as part of it.",
   "Dash": "Extra movement this turn equal to your Speed (after modifiers).",
   "Disengage": "Your movement doesn’t provoke Opportunity Attacks for the rest of the turn.",
@@ -140,7 +140,7 @@ export const ACT = {
   "Action Surge": "Fighter: one extra action on your turn, except the Magic action."
 }
 
-export const WM = {
+export const WM: Record<string,string[]> = {
   "Club": ["1d4 Bludgeoning","Slow"],
   "Dagger": ["1d4 Piercing","Nick"],
   "Greatclub": ["1d8 Bludgeoning","Push"],
@@ -181,7 +181,7 @@ export const WM = {
   "Pistol": ["1d10 Piercing","Vex"]
 }
 
-export const MS = {
+export const MS: Record<string,string> = {
   "Cleave": "On a melee hit, make a melee attack with the weapon against a second creature within 5 ft of the first that is also in your reach; on a hit it takes the weapon’s damage without your ability modifier (unless negative). Once per turn.",
   "Graze": "On a miss, deal damage equal to the ability modifier you used for the attack roll (same damage type as the weapon).",
   "Nick": "The extra attack from the Light property can be made as part of the Attack action instead of a Bonus Action. Once per turn.",
@@ -192,8 +192,8 @@ export const MS = {
   "Vex": "On a hit that deals damage, you have Advantage on your next attack roll against that creature before the end of your next turn."
 }
 
-export const nk = value => String(value).trim().toLowerCase().replace(/’/g, "'")
-export const HNT = {}
+export const nk = (value:unknown) => String(value).trim().toLowerCase().replace(/’/g, "'")
+export const HNT: Record<string,string> = {}
 for (const [name, description] of Object.entries(ACT)) HNT[nk(name)] = description
 for (const [name, [damage, mastery]] of Object.entries(WM)) {
   HNT[nk(name)] = damage + ' · Mastery: ' + mastery + ' — ' + MS[mastery]

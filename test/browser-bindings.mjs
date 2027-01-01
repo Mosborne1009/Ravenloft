@@ -52,11 +52,3 @@ export const readOnly = [
   'addAll',
 ]
 export const writable = ['P', 'tab', 'FXI', 'FXID']
-
-export function browserBindings() {
-  const properties = [...readOnly, ...writable].map((name) => {
-    const set = writable.includes(name) ? `, set: value => { ${name} = value }` : ''
-    return `${name}: { get: () => ${name}${set} }`
-  })
-  return `Object.defineProperties(window, { snap: { value: () => visibility.snapshot(S.cur,S.party) }, ${properties.join(',')}, __browserFixture: { value: true } })`
-}

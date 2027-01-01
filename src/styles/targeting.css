@@ -1,0 +1,147 @@
+.pbar {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+}
+.pbar button {
+  border-radius: 16px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 6px 0 10px;
+}
+.pk {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  aspect-ratio: 1/1.12;
+  border: 2px solid #3a2226;
+  background: #1b1214;
+  opacity: 0.62;
+  filter: saturate(0.6);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pkp {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    700 40px Cinzel,
+    Georgia,
+    serif;
+  color: #c9a24a;
+  background: linear-gradient(160deg, #3a2a2e, #1a0f12);
+}
+.pk.en .pkp {
+  color: #d4606a;
+  background: linear-gradient(160deg, #4a1a20, #1a0a0c);
+}
+.pkp img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pkn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 16px 4px 4px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.15;
+  background: linear-gradient(transparent, #000d);
+  color: #ece9e3;
+}
+.pkn small {
+  display: block;
+  color: #a8929a;
+  font-size: 11px;
+}
+.pkh {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 34px;
+  height: 5px;
+  background: #000a;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pkh i {
+  display: block;
+  height: 100%;
+}
+.pk.on {
+  opacity: 1;
+  filter: none;
+  border-color: #ffd24a;
+  box-shadow:
+    0 0 0 2px #ffd24a66,
+    0 0 18px 3px #ffd24acc;
+}
+.pk.on:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #ffb02e44;
+  pointer-events: none;
+}
+.pk.on.en {
+  border-color: #ff5a66;
+  box-shadow:
+    0 0 0 2px #ff5a6666,
+    0 0 18px 3px #ff5a66cc;
+}
+.pk.on.en:after {
+  background: #ff2a3a40;
+}
+.pkc {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffd24a;
+  color: #1a0f12;
+  font: 700 15px Georgia;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.pk.on .pkc {
+  display: flex;
+}
+.pk.on.en .pkc {
+  background: #ff5a66;
+  color: #fff;
+}
+.pkv {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 3;
+  font-size: 12px;
+  background: #000c;
+  border: 1px solid #ffd24a;
+  color: #ffd24a;
+  border-radius: 10px;
+  padding: 3px 9px;
+  display: none;
+}
+.pk.on .pkv {
+  display: block;
+}
+.pk.dd .pkp {
+  filter: grayscale(1);
+}

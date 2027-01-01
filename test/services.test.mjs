@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { registerOwner } from '../services/firebase.mjs'
-import { createGame } from '../services/game.mjs'
-import { createDMSync } from '../services/sync.mjs'
-import { emptyCampaign } from '../schemas/campaign.mjs'
+import { registerOwner } from '../services/firebase.ts'
+import { createGame } from '../services/game.ts'
+import { createDMSync } from '../services/sync.ts'
+import { emptyCampaign } from '../schemas/campaign.ts'
 import { liveView } from '../domain/snapshot.ts'
 
 test('a returning DM must prove ownership even when key creation is denied', async () => {

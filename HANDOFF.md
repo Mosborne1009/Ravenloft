@@ -151,8 +151,8 @@ before Phase 3C starts schema validation and migration work.
 ### Phase 3C — campaign compatibility and storage
 
 The user approved Phase 3B at c764c8b. Phase 3C adds the version 1
-campaign loader in schemas/campaign.mjs and the browser storage adapter in
-services/storage.mjs. See README.md for recovery and import behavior.
+campaign loader in schemas/campaign.ts and the browser storage adapter in
+services/storage.ts. See README.md for recovery and import behavior.
 An isolated Chromium upgrade from c764c8b preserved a synthetic campaign
 and timestamp across two reloads. Local checks covered schema migration,
 quota failure, unsupported versions and pending DM uploads. No live data
@@ -196,3 +196,16 @@ Confirm version.txt and check a campaign reload, sheet edits, turn order,
 player view and victory on preview. Main and production remain separate.
 No campaign refresh, Firebase rule change or production rollout is needed
 for this UI and build migration.
+
+## Phase 6 modularization
+
+Start in `src/main.ts` for startup and `src/actions.ts` for event routing.
+The module guide in README.md covers feature directories and persistence.
+The application, schemas, services and reference data use strict TypeScript.
+The Playwright compatibility bridge lives in `test/fixture.ts` and is only
+linked into disposable test builds. Keep it out of the published bundle.
+
+Run `npm run check`, `npm test` and `npm run build -- "$(mktemp -d)/site"`
+with the same Node and Java setup as Phase 5. The module tests check the
+import graph, dice expressions and battle updates before saves. The save
+format, storage keys, Firebase paths and publishing branches are unchanged.

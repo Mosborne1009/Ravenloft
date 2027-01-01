@@ -16,11 +16,11 @@ assert.equal(config.authDomain, 'ravenloft-test-ayal.firebaseapp.com')
 mkdirSync(out) // Never clean or reuse a caller's folder.
 const plugins = []
 if (fixture) {
-  const { browserBindings } = await import('./test/browser-bindings.mjs')
   plugins.push({
     name: 'playwright-only',
     transform(source, id) {
-      if (id === resolve('src/main.js')) return source + '\n' + browserBindings()
+      if (id === resolve('src/main.ts'))
+        return source + "\nimport {installFixture} from '../test/fixture.ts'\ninstallFixture()"
     },
   })
 }

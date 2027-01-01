@@ -1,6 +1,6 @@
 // Templates contain [max HP, armor class]. Campaign overrides stay in the app.
 
-export const TPL = {
+export const TPL: Record<string,[number,number]> = {
   "Zombie": [22,8],
   "Wolf": [11,13],
   "Dire Wolf": [37,14],
@@ -17,13 +17,13 @@ export const TPL = {
   "Doru": [27,12]
 }
 
-export const ENC = {
+export const ENC: Record<string,[string,number][]> = {
 
 }
 
 // Monster features and initiative bonuses.
 
-export const PF = {
+export const PF: Record<string,{t?:string,lr?:number,la?:number,lair?:boolean}> = {
   "Zombie": {"t":"Undead Fortitude: when reduced to 0 HP, Con save DC 5 + damage taken (not vs radiant or a crit) to drop to 1 HP instead. Slam +3, 1d6+1 bludgeoning."},
   "Wolf": {"t":"Pack Tactics: advantage on attacks if an ally is adjacent to the target. Bite +4, 1d6+2 piercing; Str DC 11 or knocked prone."},
   "Dire Wolf": {"t":"Pack Tactics. Bite +5, 2d6+3 piercing; Str DC 13 or knocked prone."},
@@ -40,7 +40,7 @@ export const PF = {
   "Doru": {"t":"Placeholder stats. Add your own notes."}
 }
 
-export const IB = {
+export const IB: Record<string,number> = {
   "Zombie": -2,
   "Wolf": 2,
   "Dire Wolf": 2,

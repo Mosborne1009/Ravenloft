@@ -1,0 +1,46 @@
+.dscr {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+  background: radial-gradient(circle, #2a0509 0%, #000 75%);
+}
+.dscr img {
+  max-width: 80vw;
+  max-height: 46vh;
+  border-radius: 12px;
+  display: block;
+  position: relative;
+}
+.dfl {
+  position: relative;
+  display: inline-block;
+}
+.dfl:before {
+  content: '';
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  bottom: 6%;
+  height: 70%;
+  transform: perspective(200px) rotateX(52deg);
+  transform-origin: 50% 100%;
+  background:
+    repeating-linear-gradient(0deg, #000000aa 0 2px, #0000 2px 30px),
+    repeating-linear-gradient(90deg, #00000088 0 2px, #0000 2px 52px),
+    radial-gradient(ellipse at 50% 40%, #5a3238 0, #35191d 55%, #1a0c0f 100%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 38%, #0000 72%);
+  mask-image: radial-gradient(ellipse at 50% 50%, #000 38%, #0000 72%);
+}
+.dscr h1 {
+  font-size: 34px;
+  letter-spacing: 2px;
+  color: #e8e0d0;
+  margin: 6px 0;
+}

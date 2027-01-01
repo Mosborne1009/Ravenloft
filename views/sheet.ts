@@ -14,7 +14,7 @@ const fields = [
   ['nt', 'Notes', 'textarea'],
 ] as const
 
-type Sheet = Record<string, unknown>
+export type Sheet = Record<string, string | number>
 type Role = 'dm' | 'player'
 const prefix = (role: Role) => (role === 'dm' ? 'ds_' : 'sh_')
 
@@ -38,7 +38,7 @@ export function sheetFields(role: Role, sheet: Sheet) {
   return `<div class=g>${grid.join('')}</div>${wide.join('')}`
 }
 
-export function readSheet(role: Role, pid: string, original: Sheet = {}) {
+export function readSheet(role: Role, pid: string | number, original: Sheet = {}) {
   const result: Sheet = { ...original, pid, u: Date.now() }
   for (const [key, , kind] of fields) {
     const control = document.getElementById(prefix(role) + key)

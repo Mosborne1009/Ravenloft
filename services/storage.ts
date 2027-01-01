@@ -1,16 +1,24 @@
-import { emptyCampaign, parseCampaign } from '../schemas/campaign.mjs'
+import type { Campaign } from '../domain/model.ts'
+interface Backup {
+  json?: string
+  time?: number
+}
+export type LoadResult =
+  | { blocked: true; raw?: string | null; mirror?: string }
+  | { blocked?: false; state: Campaign; timestamp: number }
+import { emptyCampaign, parseCampaign } from '../schemas/campaign.ts'
 
 // Retain the original k/s JSON string. A separate key in the same transaction
 // lets a newer IndexedDB save survive a localStorage quota failure.
-export function openMirror(name) {
-  const database = new Promise((resolve, reject) => {
+export function openMirror(name: string) {
+  const database = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(name, 1)
     request.onupgradeneeded = () => request.result.createObjectStore('k')
     request.onsuccess = () => resolve(request.result)
     request.onerror = request.onblocked = reject
   }).catch(() => null)
 
-  async function read() {
+  async function read(): Promise<Backup> {
     const db = await database
     if (!db) return {}
     return new Promise((resolve, reject) => {
@@ -23,10 +31,10 @@ export function openMirror(name) {
     })
   }
 
-  async function set(json, time = 0) {
+  async function set(json: string, time = 0) {
     const db = await database
     if (!db) return false
-    return new Promise((resolve) => {
+    return new Promise<boolean>((resolve) => {
       const tx = db.transaction('k', 'readwrite')
       const store = tx.objectStore('k')
       store.put(json, 's')
@@ -38,7 +46,7 @@ export function openMirror(name) {
   return { read, get: async () => (await read()).json, set }
 }
 
-export function writeLocal(key, json, time) {
+export function writeLocal(key: string, json: string, time: number) {
   try {
     localStorage.setItem(key, json)
     localStorage.setItem(key + '_t', String(time))
@@ -48,7 +56,7 @@ export function writeLocal(key, json, time) {
   }
 }
 
-function hasData(state) {
+function hasData(state: Campaign) {
   return (
     state.cur ||
     state.party.length ||
@@ -57,7 +65,7 @@ function hasData(state) {
   )
 }
 
-export async function restore(key, mirror) {
+export async function restore(key: string, mirror: ReturnType<typeof openMirror>): Promise<LoadResult> {
   let raw,
     time = 0
   try {
@@ -89,9 +97,10 @@ export async function restore(key, mirror) {
   }
 
   const useMirror =
-    secondary && (!primary || backup.time > time || (!backup.time && !hasData(primary) && hasData(secondary)))
-  const state = useMirror ? secondary : primary || emptyCampaign()
-  const timestamp = useMirror ? backup.time : primary ? time : 0
+    secondary &&
+    (!primary || (backup.time ?? 0) > time || (!backup.time && !hasData(primary) && hasData(secondary)))
+  const state = useMirror ? secondary! : primary || emptyCampaign()
+  const timestamp = useMirror ? (backup.time ?? 0) : primary ? time : 0
   if (primary || secondary) {
     const json = JSON.stringify(state)
     if (raw !== json || time !== timestamp) writeLocal(key, json, timestamp)

@@ -1,6 +1,6 @@
-import { AC } from './actions.mjs'
+import { AC } from './actions.ts'
 
-export const ITEMS = {
+export const ITEMS: Record<string,string> = {
   "Potion of Healing": "Drink to regain 2d4+2 HP.",
   "Potion of Greater Healing": "Drink to regain 4d4+4 HP.",
   "Potion of Superior Healing": "Drink to regain 8d4+8 HP.",

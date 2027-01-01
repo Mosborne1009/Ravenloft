@@ -1,6 +1,6 @@
 // Spell records retain the lookup keys and display order of the combat form.
 
-export const SPL = {
+export const SPL: Record<string,{n:string,lv:number,d:string,t:string,sv:string,k:boolean,note:string}> = {
   "acid splash": {"n":"Acid Splash","lv":0,"d":"1d6","t":"Acid","sv":"Dex save","k":false,"note":"each target within 5 ft of the point"},
   "fire bolt": {"n":"Fire Bolt","lv":0,"d":"1d10","t":"Fire","sv":"ranged attack","k":false,"note":"ignites loose objects"},
   "ray of frost": {"n":"Ray of Frost","lv":0,"d":"1d8","t":"Cold","sv":"ranged attack","k":false,"note":"target’s speed −10 ft until your next turn"},
@@ -401,7 +401,7 @@ SPL['acid arrow'] = SPL["melf's acid arrow"]
 
 // [action, condition, rounds, concentration]
 
-export const SP = [
+export const SP: [string,string,number|null,number][] = [
   ["Bless","Blessed",10,1],
   ["Bane","Baned",10,1],
   ["Hunter's Mark","Hunter's Mark",null,1],
@@ -428,4 +428,4 @@ export const SP = [
   ["Disengage","Disengaged",1,0]
 ]
 
-export const SPF=n=>SP.find(x=>x[0].toLowerCase()==String(n).trim().toLowerCase().replace(/’/g,"'"));
+export const SPF=(n:string)=>SP.find(x=>x[0].toLowerCase()==String(n).trim().toLowerCase().replace(/’/g,"'"));

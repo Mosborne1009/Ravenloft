@@ -138,10 +138,13 @@ contexts against the emulators.
   release wrapper verifies Firebase project metadata, browser storage
   isolation and the absence of the test bridge. Do not publish raw Vite
   output or place private files in public/. Static assets are copied as-is.
-- `src/main.js` owns application state and coordinates rendering, persistence
-  and multiplayer events. `src/style.css` contains shared styles. View
-  components in `views/` cover navigation, combat controls, dialogs and the
-  character sheet. Handlers use named data attributes and delegated events.
+- `src/main.ts` registers actions and drag events, restores the campaign and
+  starts rendering and networking. `src/state.ts` owns the session state.
+- `src/actions.ts` routes delegated events to `src/combat/`, `src/campaign/`
+  and `src/multiplayer/`. Changes go through `src/persistence.ts` for undo,
+  browser storage and publication. Use `refresh()` for UI-only changes.
+- `src/render.ts` assembles screens from `src/screens/` and reusable components
+  in `views/`. `src/style.css` imports feature styles in cascade order.
   Keep inputs escaped and pass values as data, never inline JavaScript.
 
 The Phase 5 review retained native browser rendering. The interface has
@@ -149,18 +152,18 @@ five DM tabs, player views and shared forms, all using one campaign state.
 Small reusable views address the duplication while preserving the focus
 and timing rules for multiplayer updates. Consider a framework again if
 independent screens need their own state or frequent full redraws begin
-disrupting input. The coordinator, Firebase adapters and runtime validation
-remain JavaScript. New typed code can be added incrementally.
+disrupting input. Phase 6 moved the application, reference tables, Firebase adapters and
+runtime validation to strict TypeScript.
 
 ## Reference data
 
-- `monsters.mjs` holds default templates, features, encounters and initiative.
-- `actions.mjs` holds damage types, attacks, weapons, masteries and hints.
-- `conditions.mjs` holds resolved descriptions and quick picks.
-- `spells.mjs` holds spell records, aliases and condition presets.
-- `items.mjs` holds items and derives scroll choices from actions.
+- `monsters.ts` holds default templates, features, encounters and initiative.
+- `actions.ts` holds damage types, attacks, weapons, masteries and hints.
+- `conditions.ts` holds resolved descriptions and quick picks.
+- `spells.ts` holds spell records, aliases and condition presets.
+- `items.ts` holds items and derives scroll choices from actions.
 
-Vite bundles the reference tables imported by src/main.js. Custom templates
+Vite bundles the reference tables imported by src/main.ts. Custom templates
 and encounters stay in the campaign.
 
 ## Combat calculations
@@ -174,14 +177,14 @@ writing storage, rendering or calling Firebase. Run their unit tests with
 - `statistics.ts` aggregates logs and builds victory summaries.
 - `snapshot.ts` prepares the player combat snapshot and portrait keys.
 
-The handlers in src/main.js apply changes, append log entries and
+The handlers in src/combat/ apply changes, append log entries and
 call the existing save routine. The shared view includes lifetime stats,
 portraits, victory data and ready checks alongside the combat snapshot.
 
 ## Campaign format and recovery
 
 Campaign JSON now carries `schemaVersion: 1`. The loader in
-`schemas/campaign.mjs` accepts unversioned or version 0 campaigns with
+`schemas/campaign.ts` accepts unversioned or version 0 campaigns with
 party and battle arrays, fills missing library and combat defaults and
 preserves extra fields. It checks supported structures on startup, import
 and DM sync. Only import trusted files. Structural checks do not sanitize
@@ -208,12 +211,12 @@ Run `npm run test:unit -- test/campaign.test.mjs` for schema tests. The full
 
 ## Multiplayer services
 
-- `services/firebase.mjs` loads the SDK for shared games, signs in
+- `services/firebase.ts` loads the SDK for shared games, signs in
   anonymously and verifies DM registration.
-- `services/game.mjs` scopes subscriptions, claims, sheets, initiative and
+- `services/game.ts` scopes subscriptions, claims, sheets, initiative and
   publications to one game. Players subscribe only to their own sheet.
   The DM's Release action removes approval and claim in one database update.
-- `services/sync.mjs` checks the initial DM save before publishing or
+- `services/sync.ts` checks the initial DM save before publishing or
   subscribing to game updates. A newer remote save cancels a pending local
   upload. Invalid snapshots and DM read or write failures pause DM sync.
   Export local changes before reloading. Simultaneous offline edits are

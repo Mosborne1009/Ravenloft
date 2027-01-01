@@ -133,3 +133,16 @@ removed. Use HTTP for local review. The expanded suite passed six rules
 results and fifteen browser tests locally. Verify the deployed revision and
 review monster overrides, spell hints, conditions and loot before 3B.
 Phase 3B will extract combat calculations while preserving save ordering.
+
+### Phase 3B — combat calculations
+
+The user approved the live Phase 3A preview at a122797. Combat calculations
+now live in domain/. Local checks passed six domain tests, six rules results
+and fifteen browser tests. A separate comparison of 1,000 synthetic battles
+matched a122797 for turns, death saves, hit results, stats, victory and
+serialized combat snapshots. Known observations in README.md still apply.
+
+Check CI and version.txt before reviewing 3B. The last three preview runs
+were manual. If scheduling lags, run Publish verified preview on preview
+after the test-build push passes. Review turn wrap, health and player views
+before Phase 3C starts schema validation and migration work.

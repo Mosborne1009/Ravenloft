@@ -123,3 +123,18 @@ disabled. Opening index.html as a local file can block module imports.
 The module script in index.html supplies the existing classic handlers with
 these tables before startup. Custom templates and encounters stay in the
 campaign. The preview builder copies the modules into dist/data.
+
+## Combat calculations
+
+The modules in `domain/` accept combat data and return results without
+writing storage, rendering or calling Firebase. Run their unit tests with
+`node --test test/domain.test.mjs`. The full `npm test` includes these tests.
+
+- `health.mjs` calculates damage, healing, death saves and health status.
+- `turns.mjs` orders actors and advances turns, conditions and rounds.
+- `statistics.mjs` aggregates logs and builds victory summaries.
+- `snapshot.mjs` prepares the player combat snapshot and portrait keys.
+
+The classic handlers in index.html apply changes, append log entries and
+call the existing save routine. The broadcast handler still adds lifetime
+stats, portraits, victory data and ready checks to the player snapshot.

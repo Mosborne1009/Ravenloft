@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
 test.beforeEach(async ({ page }) => {
-  // Playwright gives each test fresh storage. Serve only local HTML and reference modules.
+  // Playwright gives each test fresh storage. Serve only local HTML and application modules.
   await page.route('**/*', route => route.request().isNavigationRequest()
     ? route.fulfill({ contentType: 'text/html', body: html })
     : route.fulfill({ status: 204 }));
-  await page.route(/^http:\/\/127\.0\.0\.1\/data\/[a-z]+\.mjs$/, route => {
+  await page.route(/^http:\/\/127\.0\.0\.1\/(?:data|domain)\/[a-z]+\.mjs$/, route => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ path: '.' + path, contentType: 'text/javascript' });
   });

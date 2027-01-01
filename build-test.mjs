@@ -19,9 +19,11 @@ assert.equal(config.authDomain, 'ravenloft-test-ayal.firebaseapp.com')
 assert(html.includes('src="test-config.js"'))
 writeFileSync(out + '/test-config.js', 'window.FB_CONFIG = ' + JSON.stringify(config) + ';')
 writeFileSync(out + '/index.html', html)
-mkdirSync(out + '/data')
-for (const file of readdirSync('data').filter(name => name.endsWith('.mjs'))) {
-  copyFileSync('data/' + file, out + '/data/' + file)
+for (const directory of ['data', 'domain']) {
+  mkdirSync(out + '/' + directory)
+  for (const file of readdirSync(directory).filter(name => name.endsWith('.mjs'))) {
+    copyFileSync(directory + '/' + file, out + '/' + directory + '/' + file)
+  }
 }
 const manifest = JSON.parse(readFileSync('manifest.json'))
 manifest.name = manifest.short_name = 'Cowboy TEST'

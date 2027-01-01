@@ -75,14 +75,17 @@ const B=()=>'games/'+GID+'/';
 /* ================= helpers ================= */
 const T=()=>({...TPL,...(S.tpl||{})}),EN=()=>({...(S.enc||{}),...ENC});
 const gc=id=>S.cur.cs.find(c=>c.id==id);
-const srt=()=>S.cur.cs.map((c,i)=>[c,i]).sort((a,b)=>b[0].init-a[0].init||(b[0].ox||0)-(a[0].ox||0)||(b[0].dx||0)-(a[0].dx||0)||a[1]-b[1]).map(x=>x[0]);
-const pct=c=>c.max?c.hp/c.max:0,col=p=>p>.5?"#3fa34d":p>.25?"#d4a72c":"#c0392b",stt=c=>{if(c.fled)return"Fled";const p=pct(c);return p>.5?"Healthy":p>.25?"Bloodied":p>0?"Near death":"Down"};
-const skp=c=>(c.type=="en"&&c.hp<=0)||c.dead||c.stab||c.fled;
-const slain=c=>(c.type=='en'&&c.hp<=0)||c.dead;
+let health, turns, statistics, visibility
+const srt = () => turns.initiativeOrder(S.cur.cs)
+const pct = actor => health.fraction(actor)
+const stt = actor => health.status(actor)
+const col=p=>p>.5?"#3fa34d":p>.25?"#d4a72c":"#c0392b"
+const skp = actor => turns.skipTurn(actor)
+const slain = actor => turns.slain(actor)
 const ib=t=>{const x=(S.tpl||{})[t];return x&&x[2]!=null?x[2]:(IB[t]||0)};
 const sg=n=>(n<0?'−':'+')+Math.abs(n);
 const pst=p=>[p.pp?'Passive Perception '+p.pp:'',p.dc?'Spell DC '+p.dc:'',p.sp?'Speed '+p.sp+' ft':'',p.rs?E(p.rs):''].filter(Boolean).join(' · ');
-function agg(logs){const m={},ip=n=>(S.party||[]).some(p=>p.name==n),mk=k=>m[k]=m[k]||{dmg:0,heal:0,k:0,hi:0,cr:0,sp:0,by:{},tk:0,dn:0,ms:0,h:0};for(const L of logs)for(const e of L){if(e.ty=="Death save")continue;if(ip(e.src)){const s=mk(e.src);if(e.ff&&e.ty!="Healing"&&e.ty!="Miss")s.ff=(s.ff||0)+e.amt;else if(e.ty=="Miss")s.ms++;else{if(e.ty=="Healing")s.heal+=e.amt;else{s.dmg+=e.amt;s.hi=Math.max(s.hi,e.amt);s.by[e.ty]=(s.by[e.ty]||0)+e.amt;if(e.amt>0&&!e.gz)s.h++;if(e.gz){s.ms++;s.gz=(s.gz||0)+1}}if(e.kill)s.k++;if(e.crit)s.cr++;if((AC[(e.act||"").toLowerCase()]||{}).s)s.sp++}}if(ip(e.tgt)&&e.ty!="Healing"&&e.ty!="Miss"){const t=mk(e.tgt);t.tk+=e.amt;if(e.kill)t.dn++}}return m}
+const agg = logs => statistics.aggregate(logs, S.party)
 window.alert=function(m){document.body.insertAdjacentHTML('beforeend',`<div class=ov id=al><div class=card><p>${E(m)}</p><button class=p onclick="document.getElementById('al').remove()">OK</button></div></div>`)};
 /* ================= saving, undo ================= */
 const IDB=(()=>{const o=new Promise((res,rej)=>{try{const r=indexedDB.open('rcl',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej()}catch(e){rej()}});return{get:()=>o.then(d=>new Promise(r=>{const q=d.transaction('k').objectStore('k').get('s');q.onsuccess=()=>r(q.result);q.onerror=()=>r()})).catch(()=>{}),set:v=>o.then(d=>{d.transaction('k','readwrite').objectStore('k').put(v,'s')}).catch(()=>{})}})();
@@ -100,10 +103,10 @@ try{localStorage.setItem('rcl',JSON.stringify(S));localStorage.setItem('rcl_t',L
 bc();render();IDB.set(JSON.stringify(S));pubParty();dmPush()}
 function undo(){if(!UN.length)return;prevS=UN.pop();S.cur=JSON.parse(prevS);if(S.cur&&S.battles.length&&S.battles[S.battles.length-1].id==S.cur.id)S.battles.pop();sv()}
 /* ================= live sharing ================= */
-const hid=x=>x.type=='en'&&x.hn&&!slain(x);function hnm(x,c){const h=c.cs.filter(hid);return h.length>1?'Unknown '+(h.indexOf(x)+1):'Unknown creature'}
+const hid = actor => visibility.hidden(actor)
 function hn(id){const c=gc(id);c.hn=c.hn?0:1;sv()}
-function snap(){const c=S.cur,pcs=new Set(c.cs.filter(x=>x.type=="pc").map(x=>x.name)),a=agg([c.log]),lb={};for(const k in a)if(pcs.has(k))lb[k]=[a[k].dmg,a[k].heal,a[k].k];return{round:c.round,turn:c.turn,fx:c.fx||null,lb,cs:srt().map(x=>x.type=="pc"?{id:x.id,k:imgK(x),n:x.name,pc:1,hp:x.hp,max:x.max,t:x.temp,cd:x.conds,sk:skp(x)?1:0,dr:x.dr||0,sb:x.stab?1:0,dd:x.dead?1:0}:{id:x.id,k:hid(x)?'':imgK(x),n:hid(x)?hnm(x,c):x.name,st:stt(x),f:Math.round(10*pct(x))/10,cd:x.conds,sk:skp(x)?1:0})}}
-function vic(){const c=S.cur,pcs=new Set(c.cs.filter(x=>x.type=='pc').map(x=>x.name)),a=agg([c.log]);return{rounds:c.round,en:c.cs.filter(x=>x.type=='en'&&!x.fled).length,fl:c.cs.filter(x=>x.type=='en'&&x.fled).length,rows:Object.entries(a).filter(([n])=>pcs.has(n)).sort((x,y)=>y[1].dmg-x[1].dmg).map(([n,s])=>({n,d:s.dmg,h:s.heal,k:s.k,hi:s.hi,c:s.cr}))}}
+const snap = () => visibility.snapshot(S.cur, S.party)
+const vic = () => statistics.victory(S.cur, S.party)
 function bc(){
 if(!NETA||!ISDM||!SYNC)return;let d;
 if(!share)d={off:1};
@@ -124,14 +127,13 @@ function addAll(){const ids=S.cur.cs.filter(x=>x.type=='pc').map(x=>x.pid);S.par
 function addPC(pid){const p=S.party.find(x=>x.id==pid),h=Math.max(0,+$("#h"+pid).value||0);S.cur.cs.push({id:U(),pid,name:p.name,type:"pc",max:p.max,hp:Math.min(h,p.max),temp:0,ac:p.ac,init:0,conds:[]});sv()}
 function setI(id,v){const c=gc(id);c.init=+v||0;c.ox=0;if(S.cur.rc&&c.type=='pc')c.rdy=true;sv()}
 function setD(id,v){gc(id).dx=+v||0;sv()}
-function nx(){
-if(!S.cur)return;const s=srt();if(!s.length)return;
-const r=S.cur.round;let i=s.findIndex(c=>c.id==S.cur.turn);
-if(i>=0)s[i].conds=s[i].conds.map(k=>k.d!=null?{...k,d:k.d-1}:k).filter(k=>k.d==null||k.d>0);
-let n=0;do{i++;if(i>=s.length){i=0;S.cur.round++}}while(skp(s[i])&&++n<=s.length);
-S.cur.turn=s[i].id;
-if(S.cur.round>r)S.cur.cs.forEach(c=>{if(c.lm)c.la=c.lm});
-sv()}
+function nx() {
+  if (!S.cur) return
+  const next = turns.nextTurn(S.cur)
+  if (!next) return
+  Object.assign(S.cur, next)
+  sv()
+}
 function endB(){dlg('End and save this battle?','',()=>{const c=S.cur;S.battles.push({id:c.id,date:c.date,rounds:c.round,names:c.cs.map(x=>x.name),log:c.log});S.cur=null;sv()},'End & Save')}
 function goHome(){const c=S.cur;S.battles.push({id:c.id,date:c.date,rounds:c.round,names:c.cs.map(x=>x.name),log:c.log});S.cur=null;tab='combat';sv()}
 function vrev(){VD[S.cur.id]=true;render()}
@@ -140,14 +142,37 @@ function cdq(n){const e=$('#dv'),v=e.value.trim();e.value=v?v.replace(/,\s*$/,''
 function cd(id){dlg('Add conditions',`<input id=dv placeholder='Slow:3, Poisoned, Blessed:10'><div class=mu>Blank duration = permanent. Or tap one:</div><div class=r style='flex-wrap:wrap;gap:4px'>${CQ.map(n=>`<button type=button style='padding:3px 8px' onclick="cdq('${n}')">${n}</button>`).join('')}</div>`,()=>{const c=gc(id);$('#dv').value.split(',').forEach(x=>{const[n,d]=x.split(':');if(n.trim())c.conds.push({n:n.trim(),d:d&&+d>0?+d:null})});sv()},'Add')}
 function ci(id,i){const c=gc(id),k=c.conds[i],fx=FX[k.n.toLowerCase().replace('’',String.fromCharCode(39))]||'No preset description.';dlg(k.n,`<p>${E(fx)}</p><div class=mu>${k.d!=null?k.d+' rounds left':'Permanent'}${k.s?' · from '+E(k.s):''}${k.x?' · '+E(k.x):''}</div>`,()=>{c.conds.splice(i,1);sv()},'Remove')}
 function rm(id){dlg('Remove from combat?','',()=>{S.cur.cs=S.cur.cs.filter(c=>c.id!=id);sv()},'Remove')}
-function ds(id,k){const c=gc(id);if(k=="s"||k=="20"){c.ok=(c.ok||0)+(k=="20"?2:1);if(c.ok>=3)c.stab=1}else{c.fl=(c.fl||0)+(k=="1"?2:1);if(c.fl>=3)c.dead=1}const lab=(k=="s"?"Success":k=="f"?"Failure":k=="20"?"Natural 20 (two successes)":"Natural 1 (two failures)")+(c.dead?" – dead":c.stab?" – stable":"");c.dr=S.cur.round;c.dl=lab;S.cur.log.push({r:S.cur.round,src:c.name,tgt:c.name,amt:0,ty:"Death save",res:lab});sv()}
+function ds(id, roll) {
+  const actor = gc(id)
+  const {changes, entry} = health.deathSave(actor, roll, S.cur.round)
+  Object.assign(actor, changes)
+  S.cur.log.push(entry)
+  sv()
+}
 function dm(id){modal=id;render()}function cm(){modal=null;render()}
 function fillT(){const v=$('#mx').value,a=AC[v.trim().toLowerCase()];if(a)$('#mt').value=a.t;const sp=SPF(v),sl=SPL[nk(v)];if(!a&&HNT[nk(v)])$('#mt').value='Other';$('#sph').dataset.r='';SPD=sl?sl.d:'';if(AFE&&!sp){$('#ef').value='';$('#er').value='';AFE=false}if(sp||sl||HNT[nk(v)]||a)$('#ek').checked=false;if(sl){if(TYPES.includes(sl.t))$('#mt').value=sl.t;$('#ek').checked=sl.k}if(sp){$('#ef').value=sp[1];$('#er').value=sp[2]==null?'':sp[2];$('#ek').checked=!!sp[3];AFE=true}fillH()}
 let GZ=0;function gz(){if(!(parseAmt($('#ma').value)>0))return alert('Enter the graze damage in Amount: the ability modifier you used for the attack (no other bonuses).');GZ=1;try{ap()}finally{GZ=0}}
-function ap(){const ids=[...document.querySelectorAll('.mt2:checked')].map(x=>x.value);if(!ids.length)return alert('Pick at least one target.');const m={};document.querySelectorAll('.mm').forEach(x=>m[x.dataset.i]=+x.value);const cs=modal=='env'?null:gc(modal),src=modal=='env'?'Environment/Unknown':cs.name,amt=parseAmt($('#ma').value),ty=$('#mt').value,ffm=!!($('#mf')&&$('#mf').checked),act=$('#mx').value.trim()+(GZ?' (graze)':''),cr=$('#mc').checked&&!GZ,ef=GZ?'':$('#ef').value.trim(),er=+$('#er').value,ek=GZ?false:$('#ek').checked,rev=/revivify|raise dead|resurrection|reincarnat/i.test(act),nt=[];
+function ap(){const ids=[...document.querySelectorAll('.mt2:checked')].map(x=>x.value);if(!ids.length)return alert('Pick at least one target.');const m={};document.querySelectorAll('.mm').forEach(x=>m[x.dataset.i]=+x.value);const cs=modal=='env'?null:gc(modal),src=modal=='env'?'Environment/Unknown':cs.name,amt=parseAmt($('#ma').value),ty=$('#mt').value,ffm=!!($('#mf')&&$('#mf').checked),act=$('#mx').value.trim()+(GZ?' (graze)':''),cr=$('#mc').checked&&!GZ,ef=GZ?'':$('#ef').value.trim(),er=+$('#er').value,ek=GZ?false:$('#ek').checked,nt=[];
 if(ef){if(ek&&cs){S.cur.cs.forEach(x=>{x.conds=x.conds.filter(k=>k.cc!=cs.id&&!(x.id==cs.id&&k.n=='Concentrating'))});cs.conds.push({n:'Concentrating',d:null,s:cs.name,x:act||ef})}ids.forEach(id=>{const t=gc(id);t.conds=t.conds.filter(k=>!(k.n==ef&&k.s==src));t.conds.push({n:ef,d:er>0?er:null,s:src,cc:ek&&cs?cs.id:null,x:act||null})})}
 if(ek&&cs&&!ef){S.cur.cs.forEach(x=>{x.conds=x.conds.filter(k=>k.cc!=cs.id&&!(x.id==cs.id&&k.n=='Concentrating'))});cs.conds.push({n:'Concentrating',d:null,s:cs.name,x:act||'spell'})}
-if(amt>0||(!ef&&!(ek&&cs)))ids.forEach(id=>{const t=gc(id),a=ty=='Healing'?amt:Math.floor(amt*(m[id]??1));let kill=false;if(ty=='Healing'){if(t.dead){if(!rev){nt.push(t.name+' is dead. Healing spells can’t help; Revivify (within 1 minute) or Raise Dead can.');return}t.dead=0;t.fl=0;t.ok=0;t.stab=0;t.hp=Math.max(1,Math.min(t.max,a||1))}else{t.hp=Math.min(t.max,t.hp+a);if(t.hp>0){t.ok=0;t.fl=0;t.stab=0}}}else{if(t.dead)return;let d=a;const x=Math.min(t.temp,d);t.temp-=x;d-=x;const b=t.hp;t.hp=Math.max(0,b-d);kill=b>0&&t.hp==0;if(b==0&&d>0&&t.type=='pc'){t.fl=(t.fl||0)+(cr?2:1);if(t.fl>=3)t.dead=1}if(a>0&&t.conds.some(k=>/concentrat/i.test(k.n)))nt.push(t.name+': concentration check, Con save DC '+Math.min(30,Math.max(10,Math.floor(a/2))))}S.cur.log.push({r:S.cur.round,src,tgt:t.name,amt:a,ty,crit:cr,act,kill,gz:GZ?1:0,ff:ty!='Healing'&&(ffm||(cs&&t.id!=cs.id&&t.type==cs.type))?1:0})});
+if (amt > 0 || (!ef && !(ek && cs))) ids.forEach(id => {
+  const target = gc(id)
+  const hit = health.resolveHit(target, {
+    amount: amt, type: ty, multiplier: m[id] ?? 1, critical: cr, action: act
+  })
+  if (!hit) return
+  if (hit.needsRevival) {
+    nt.push(target.name + ' is dead. Healing spells can’t help; Revivify (within 1 minute) or Raise Dead can.')
+    return
+  }
+  Object.assign(target, hit.changes)
+  if (hit.dc) nt.push(target.name + ': concentration check, Con save DC ' + hit.dc)
+  const friendly = ffm || (cs && target.id != cs.id && target.type == cs.type)
+  S.cur.log.push({
+    r: S.cur.round, src, tgt: target.name, amt: hit.amount, ty, crit: cr, act,
+    kill: hit.kill, gz: GZ ? 1 : 0, ff: ty != 'Healing' && friendly ? 1 : 0
+  })
+})
 if(cr&&ty!='Healing'&&amt>0){CFXT=Date.now()+4000;S.cur.fx={id:U(),k:'hit'}}modal=null;sv();if(cr&&ty!='Healing'&&amt>0)critFx('hit');if(nt.length)alert(nt.join(' | '))}
 function miss(cf){const cs=gc(modal),ids=[...document.querySelectorAll('.mt2:checked')].map(x=>gc(x.value).name);S.cur.log.push({r:S.cur.round,src:cs.name,tgt:ids.join(', ')||'—',amt:0,ty:'Miss',act:($('#mx').value.trim()+(cf===1?' (critical fail)':'')).trim()});if(cf===1)S.cur.fx={id:U(),k:'fail'};modal=null;sv();if(cf===1)critFx('fail')}
 function critFx(k){const d=document.createElement('div');d.className='cpop';d.innerHTML='<div><img src="crit-'+k+'.gif" alt="" onerror="this.remove()">'+(CAP?'<div class=ccap>'+E(CAP)+'</div>':'')+'</div>';CAP='';d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),4000)}
@@ -304,7 +329,7 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.c
 document.addEventListener('pointermove',e=>{if(!D)return;D.y=e.clientY;const el=document.elementFromPoint(e.clientX,e.clientY),cd=el&&el.closest&&el.closest('[data-cid]');document.querySelectorAll('.dtg,.dta').forEach(q=>q.classList.remove('dtg','dta'));D.t=null;if(cd&&cd.dataset.cid!=D.id&&!cd.classList.contains('dn')){const r=cd.getBoundingClientRect();D.a=e.clientY>r.top+r.height/2;D.t=cd.dataset.cid;cd.classList.add('dtg');if(D.a)cd.classList.add('dta')}});
 const end=ok=>{if(!D)return;clearInterval(tm);const d=D;D=null;clr();if(ok&&d.t)reorder(d.id,d.t,d.a)};
 document.addEventListener('touchmove',e=>{if(D)e.preventDefault()},{passive:false});document.addEventListener('pointerup',()=>end(true));document.addEventListener('pointercancel',()=>end(false))})();
-const imgK=c=>c.type=='pc'?c.name:(c.base||c.name);
+const imgK = actor => visibility.portraitKey(actor)
 function avH(src,n,cls){return src?`<img class="av ${cls||''}" src="${src}" alt="">`:''}
 function tileH(o){return`<div class="tl ${o.en?'en':'pc'} ${o.cur?'cur':''} ${o.dn?'dn':''}" ${o.id?`onclick="document.querySelector('[data-cid=&quot;${o.id}&quot;]')&&document.querySelector('[data-cid=&quot;${o.id}&quot;]').scrollIntoView({behavior:'smooth',block:'center'})"`:''}><div class=ph>${o.src?`<img src="${o.src}" alt="">`:E((o.n||'?').trim()[0]||'?')}</div><div class=hp><i style="width:${Math.round(o.p*100)}%;background:${o.c||col(o.p)}"></i></div><span>${E(o.n)}</span></div>`}
 function stripH(){const s=srt().filter(c=>!skp(c));if(!s.length)return'';let i=s.findIndex(c=>c.id==S.cur.turn);if(i<0)i=0;const r=s.slice(i).concat(s.slice(0,i)),M=S.img||{};return`<div class=stp>${r.map((c,k)=>tileH({src:M[imgK(c)],n:c.name,en:c.type=='en',cur:k==0&&!!S.cur.turn,p:pct(c),id:c.id})).join('')}</div>`}
@@ -420,6 +445,15 @@ import * as actions from './data/actions.mjs'
 import * as conditions from './data/conditions.mjs'
 import * as spells from './data/spells.mjs'
 import * as items from './data/items.mjs'
+import * as healthRules from './domain/health.mjs'
+import * as turnRules from './domain/turns.mjs'
+import * as combatStats from './domain/statistics.mjs'
+import * as playerView from './domain/snapshot.mjs'
+
+health = healthRules
+turns = turnRules
+statistics = combatStats
+visibility = playerView
 
 ;({ TPL, ENC, PF, IB, TYPES, AC, ACT, WM, MS, HNT, FX, CQ, SPL, SP, ITEMS, LL, nk, SPF } =
   { ...monsters, ...actions, ...conditions, ...spells, ...items })

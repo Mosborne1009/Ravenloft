@@ -33,3 +33,21 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+  request-preview:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      # Keep the preview-only credential out of jobs running repository code.
+      - name: Request the verified preview publisher
+        env:
+          GH_TOKEN: ${{ secrets.PREVIEW_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::PREVIEW_DISPATCH_TOKEN is missing. Use the scheduled or manual publisher."
+            exit 0
+          fi
+          gh api --method POST repos/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml/dispatches \
+            -f ref=preview || echo "::warning::Preview dispatch failed. Check the token or run the publisher manually."

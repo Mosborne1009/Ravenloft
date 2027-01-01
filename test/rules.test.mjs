@@ -22,7 +22,7 @@ async function setup(t, file) {
   await dm('owners/g/dm').set('secret')
   await alice('games/g/claimed/a').set('alice')
   await dm('games/g/sheets/a').set('{"nt":"private"}')
-  return {dm, alice, bob, guest: client(null)}
+  return {env, dm, alice, bob, guest: client(null)}
 }
 
 test('review copy exposes sheets to an unrelated signed-in player', async t => {
@@ -72,7 +72,8 @@ test('candidate permissions', async t => {
     assert.equal((await read(bob(shared))).val(), 'public excerpt')
     await assertFails(bob(shared).remove())
     await alice(shared).remove()
-    await dm('games/g/claimed/a').remove()
+    await assertFails(dm('games/g/claimed/a').remove())
+    await dm('games/g').update({'claimed/a':null,'approved/a':null})
     await bob('games/g/claimed/a').set('bob')
     await assertFails(read(alice(sheet)))
     await assertFails(read(bob(sheet)))
@@ -88,4 +89,41 @@ test('candidate permissions', async t => {
     await assertSucceeds(read(dm('games/g/inits')))
     await dm('games/g/inits').remove()
   })
+})
+
+test('self-release revokes access and removes excerpts without a connected DM', async t => {
+  const { dm, alice, bob } = await setup(t, 'database.rules.json')
+  await dm('games/g/approved/a').set('alice')
+  await alice('games/g/shared/a').set('excerpt')
+  const release = { 'claimed/a': null, 'approved/a': null, 'shared/a': null }
+  await assertFails(bob('games/g').update(release))
+  await assertFails(bob('games/g/approved/a').remove())
+  await assertFails(alice('games/g/claimed/a').remove())
+  await assertFails(alice('games/g').update({ 'claimed/a': null, 'approved/a': null }))
+  await assertFails(alice('games/g').update({ 'claimed/a': null, 'shared/a': null }))
+  await assertSucceeds(alice('games/g').update(release))
+  assert.equal((await bob('games/g/shared/a').once('value')).exists(), false)
+  await assertFails(dm('games/g/approved/a').set('alice'))
+  await alice('games/g/claimed/a').set('alice')
+  await assertFails(alice('games/g/sheets/a').once('value'))
+  await assertFails(alice('games/g/sheets/a').set('{}'))
+  await assertFails(alice('games/g/approved/a').set('alice'))
+  await assertFails(dm('games/g/approved/a').set('bob'))
+  await dm('games/g/approved/a').set('alice')
+  assert.equal((await alice('games/g/sheets/a').once('value')).val(), '{"nt":"private"}')
+})
+
+test('legacy stale approval cannot be reused by a direct reclaim', async t => {
+  const {dm, alice, env} = await setup(t, 'database.rules.json')
+  await env.withSecurityRulesDisabled(async ctx => {
+    await ctx.database().ref('games/g').update({
+      'claimed/a':null, 'approved/a':'alice', 'shared/a':'old excerpt'
+    })
+  })
+  await assertFails(alice('games/g/claimed/a').set('alice'))
+  await assertSucceeds(alice('games/g').update({
+    'claimed/a':'alice', 'approved/a':null, 'shared/a':null
+  }))
+  await assertFails(alice('games/g/sheets/a').once('value'))
+  assert.equal((await dm('games/g/approved/a').once('value')).exists(), false)
 })

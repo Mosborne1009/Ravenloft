@@ -190,7 +190,11 @@ test('switching, release, reconnect and initiative stay scoped to the current cl
   await player.evaluate(() => unclaim())
   await dm.waitForFunction(() => !CL.Cedar)
   await player.evaluate(() => claim('Ash'))
-  // Existing rules retain approval on self-release. Only DM release clears it.
+  await player.waitForFunction(() => myPid() === 'Ash' && sheetError)
+  expect(await player.evaluate(() => Object.keys(SH))).toEqual([])
+  await dm.waitForFunction(() => CL.Ash)
+  await dm.evaluate(() => NETA.approve('Ash',CL.Ash))
+  await player.evaluate(() => watchMySheet())
   await player.waitForFunction(() => SH.Ash?.nt === 'Private fixture')
   await dm.evaluate(() => NETA.release('Ash'))
   await player.waitForFunction(() => myPid() === null && !SH.Ash)

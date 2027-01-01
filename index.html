@@ -280,7 +280,12 @@ async function approveSheet(pid){
   catch{alert('Unable to approve sheet access.')}
 }
 async function claim(pid){if(!pid||!NETA)return;if(CL[pid]&&CL[pid]!=UID)return alert('That character is already claimed. Ask the DM to release it.');const old=myPid();try{await NETA.claim(pid,old)}catch(e){alert('Could not claim that character. It may already be taken.')}}
-async function unclaim(){const p=myPid();if(p)try{await NETA.unclaim(p)}catch(e){}}
+async function unclaim() {
+  const pid = myPid()
+  if (!pid) return
+  try { await NETA.unclaim(pid) }
+  catch { alert('Could not release this character. Check your connection and reload before retrying.') }
+}
 function pme(v){claim(v)}
 async function psub(){const el=document.getElementById('pi'),v=+el.value,mp=myPid();if(el.value===''||isNaN(v))return alert('Enter your initiative number.');if(!mp)return alert('Pick your character first.');try{await NETA.submitInitiative(mp,v)}catch(e){alert('Could not send. Check your connection and try again.')}}
 function shSave(){if(!ISDM&&!sheetReady)return;const pid=myPid();if(!pid||!NETA)return;const o={...(SH[pid]||{}),pid,u:Date.now()};['cls','rs','atk','inv','nt'].forEach(k=>{const e=document.getElementById('sh_'+k);if(e)o[k]=e.value});['max','ac','sp','pp','dc','lvl'].forEach(k=>{const e=document.getElementById('sh_'+k);if(!e)return;const v=+e.value;if(e.value!==''&&!isNaN(v))o[k]=v;else delete o[k]});SH[pid]=o;clearTimeout(shT);shT=setTimeout(()=>{NETA.saveSheet(pid,o).then(()=>{SHM='Saved ✔'},()=>{SHM='Could not save'})},300)}

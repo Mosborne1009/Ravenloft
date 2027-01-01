@@ -174,3 +174,12 @@ followed by reclaim with the same identity, reload and initiative. See the
 README multiplayer section for the service boundaries and remaining risks.
 After combined preview review, Phase 4 starts with build tooling. Keep the
 separate preview workflow's dependency-free rebuild in mind when adding Vite.
+
+### Post-review safeguards
+
+The user approved the combined 3C/3D preview at d0783a2. The revocation
+update requires the new test rules and matching client. See SECURITY-MIGRATION.md.
+Local results were 22 Node checks and 24 browser tests. The source workflow
+can request the preview publisher using PREVIEW_DISPATCH_TOKEN. Check the
+request-preview job for warnings. The scheduled fallback previously had no
+recorded runs. Confirm version.txt. Keep main and production unchanged.

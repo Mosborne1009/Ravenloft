@@ -35,7 +35,7 @@
         },
         "claimed": {
           "$pid": {
-            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || !data.exists() || data.val() === auth.uid)",
+            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || !data.exists() || data.val() === auth.uid) && ((data.exists() && newData.val() === data.val()) || (!newData.parent().parent().child('approved').child($pid).exists() && !newData.parent().parent().child('shared').child($pid).exists()))",
             ".validate": "newData.val() === auth.uid"
           },
           ".read": "auth != null"
@@ -69,14 +69,14 @@
         "approved": {
           ".read": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
           "$pid": {
-            ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
-            ".validate": "newData.isString() && newData.val().length > 0"
+            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || (!newData.exists() && (root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid || (!root.child('games').child($gid).child('claimed').child($pid).exists() && newData.parent().parent().child('claimed').child($pid).val() === auth.uid))))",
+            ".validate": "newData.isString() && newData.val() === newData.parent().parent().child('claimed').child($pid).val()"
           }
         },
         "shared": {
           ".read": "auth != null",
           "$pid": {
-            ".write": "(auth != null && root.child('owners').child($gid).child(auth.uid).exists()) || (auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid && root.child('games').child($gid).child('approved').child($pid).val() === auth.uid)",
+            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || (!newData.exists() && (root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid || (!root.child('games').child($gid).child('claimed').child($pid).exists() && newData.parent().parent().child('claimed').child($pid).val() === auth.uid))) || (newData.parent().parent().child('claimed').child($pid).val() === auth.uid && newData.parent().parent().child('approved').child($pid).val() === auth.uid))",
             ".validate": "newData.isString() && newData.val().length < 20000"
           }
         }

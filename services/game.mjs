@@ -23,6 +23,16 @@ export function createGame(client, gameId, owner) {
   const publishParty = publisher(client, root + '/party')
   const publishLive = publisher(client, root + '/live')
 
+  // Clear legacy grants on first claim too. An earlier client may have left
+  // an approval or shared excerpt behind when releasing the character.
+  function changeClaim(pid, uid) {
+    return {
+      ['claimed/' + pid]: uid,
+      ['approved/' + pid]: null,
+      ['shared/' + pid]: null
+    }
+  }
+
   function subscribe(events) {
     const stops = [
       client.on(root + '/live', record => {
@@ -69,13 +79,14 @@ export function createGame(client, gameId, owner) {
     publishParty: party => publishParty(party.map(({ id, name }) => ({ id, n: name }))),
     claimedByMe: claims => Object.keys(claims).find(pid => claims[pid] === client.uid) || null,
     claim(pid, old) {
-      if (!old || old === pid) return client.set(root + '/claimed/' + pid, client.uid)
-      // One atomic switch keeps the existing claim if the new one is denied.
-      return client.update(root + '/claimed', { [old]: null, [pid]: client.uid })
+      if (old === pid) return Promise.resolve()
+      const changes = changeClaim(pid, client.uid)
+      if (old) Object.assign(changes, changeClaim(old, null))
+      return client.update(root, changes)
     },
-    unclaim: pid => client.remove(root + '/claimed/' + pid),
+    unclaim: pid => client.update(root, changeClaim(pid, null)),
     approve: (pid, uid) => client.set(root + '/approved/' + pid, uid),
-    release: pid => client.update(root, { ['approved/' + pid]: null, ['claimed/' + pid]: null }),
+    release: pid => client.update(root, changeClaim(pid, null)),
     saveSheet: (pid, value) => client.set(root + '/sheets/' + pid, JSON.stringify(value)),
     resetInitiatives: () => client.remove(root + '/inits'),
     submitInitiative: (pid, value) =>

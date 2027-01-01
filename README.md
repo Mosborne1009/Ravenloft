@@ -36,8 +36,8 @@ and reclaim. These checks do not exercise the external CDN or live accounts.
 1. Push reviewed changes to test-build. [Source CI](https://github.com/Mosborne1009/Ravenloft/actions/workflows/test-build.yml)
    runs the full suite and builds the static artifact. It has no deployment credentials.
 2. The [preview workflow](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml)
-   checks the branch tip every 15 minutes and on manual dispatch. GitHub can
-   delay scheduled runs. It requires a successful push run for that exact
+   checks the branch tip on dispatch, pushes to preview and a 15-minute
+   schedule. GitHub can delay scheduled runs. It requires a successful push run for that exact
    revision, rebuilds from that commit without npm dependencies and publishes
    only the generated site. Check version.txt on the preview for the source SHA.
 3. If a check fails, inspect the failing run. Fix forward or revert the
@@ -45,6 +45,21 @@ and reclaim. These checks do not exercise the external CDN or live accounts.
    For an urgent freeze disable the preview workflow and cancel queued runs.
    The preview repository's static files are the legacy snapshot. The workflow
    is authoritative. No workflow publishes Firebase rules or syncs campaigns.
+
+### Automatic publishing
+
+After successful tests and artifact upload, a separate job with no checkout
+requests the preview workflow. Configure `PREVIEW_DISPATCH_TOKEN` in the
+source repository's Actions secrets with a fine-grained token restricted
+to Ravenloft-test, Actions read/write. Only grant this if you trust the source
+repository's workflow maintainers. Rotate it before expiry. Never put a
+token in Git, logs or chat. If absent or rejected, the job warns and leaves
+manual and scheduled publishing available. Check the job log and version.txt
+because a green build alone does not prove deployment.
+
+The publisher waits up to 90 seconds for the dispatching run to finish.
+It skips obsolete revisions and requires successful CI before rebuilding.
+Use **Run workflow** on `preview` if dispatch or scheduling is unavailable.
 
 ## Private sheets and test data
 
@@ -182,11 +197,11 @@ Run `node --test test/campaign.test.mjs` for schema tests. The full
 - `domain/snapshot.mjs` builds the shared view, including the leaderboard,
   visible portraits and ready check.
 
-**Switch character does not revoke approval.** The same anonymous identity
-can regain sheet access by reclaiming a previously approved character.
-For a planned handoff, have the DM select **Release** while the character
-is still claimed. Confirm the replacement player's identity before approving.
-The player cannot clear the saved approval under the current rules.
+**Switch character** and DM **Release** clear the old claim, sheet approval
+and optional shared excerpt together. Reclaiming requires fresh DM approval.
+Private sheet contents remain intact. A failed switch leaves the old claim
+in place. Refresh older tabs before changing characters. The updated rules
+reject a release that would leave an approval or excerpt behind.
 
 Run `node --test test/services.test.mjs` for the isolated service checks.
 The full `npm test` exercises the browser and Firebase emulators together.

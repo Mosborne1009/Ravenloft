@@ -4,7 +4,7 @@
 
 Read-only comparison of the published Realtime Database rules showed
 dnd-app-58c89-default-rtdb matched test/review.rules.json and
-ravenloft-test-ayal-default-rtdb matched database.rules.json. Recheck
+ravenloft-test-ayal-default-rtdb matched database.rules.json at d0783a2. Recheck
 before any release. Use the Rules tab, never the Data tab, to save the
 production rules as strict JSON in deployed.local.json. Run
 `node compare-rules.mjs` and stop on drift. Save a dated private rollback
@@ -25,8 +25,8 @@ approval, or DM ownership. A player may submit their own initiative.
   claim UID visibility, payload limits and abuse controls. Review any
   trusted HTML or free text before exposing real campaigns. Rules cannot
   inspect contents of serialized JSON. Test the live snapshot for leaks.
-- Test revocation on self-release and when changing characters. Existing
-  approval can survive self-release. The optional shared path has no
+- Test revocation on self-release and when changing characters. The old
+  policy allowed approval to survive self-release. The optional shared path has no
   publishing UI yet. Keep it unused until revocation and excerpt removal
   are tested. Do not automatically grant approval to old claimants.
 - Run npm test. Test the real preview with synthetic users on two devices,
@@ -66,6 +66,19 @@ intervening edits. Never overwrite production from the test database.
 The same player identity regained access to an approved sheet after
 switching away and reclaiming the original character. A DM release cleared
 the claim and approval together and denied access on reclaim, including
-after reload. Player self-release cannot remove approval under the current
-rules. Resolve this before production and test with the DM disconnected.
+after reload. The d0783a2 rules did not allow player self-release to remove approval.
+
+## Revocation update for testing
+
+The updated client changes claims, approvals and shared excerpts in one
+multi-path update. Rules check the resulting sibling paths, including on
+deletion. Only the DM may grant approval and it must match the current
+claim. Unclaimed legacy grants cannot be reused to reclaim a sheet.
+A claimant can clear their grant without a connected DM. Existing active
+claims remain unchanged until release. No private sheet is deleted.
+
+Deploy rules and client together. Older clients can fail to release and
+new clients cannot claim under the previous rules. Reload test tabs after
+rollout. Before production, review legacy grants already attached to active
+claims, check for orphaned excerpts and verify on two real devices.
 The optional shared excerpt path still needs separate revocation checks.

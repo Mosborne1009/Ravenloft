@@ -1,0 +1,86 @@
+{
+  "rules": {
+    "dmkeys": {
+      "$gid": {
+        ".read": false,
+        "$key": {
+          ".write": "auth != null && !root.child('dmkeys').child($gid).exists()",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "owners": {
+      "$gid": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && newData.isString() && root.child('dmkeys').child($gid).child(newData.val()).exists()"
+        }
+      }
+    },
+    "dm": {
+      "$gid": {
+        ".read": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+        ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()"
+      }
+    },
+    "games": {
+      "$gid": {
+        "live": {
+          ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+          ".read": "auth != null"
+        },
+        "party": {
+          ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+          ".read": "auth != null"
+        },
+        "claimed": {
+          "$pid": {
+            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || !data.exists() || data.val() === auth.uid)",
+            ".validate": "newData.val() === auth.uid"
+          },
+          ".read": "auth != null"
+        },
+        "sheets": {
+          "$pid": {
+            ".write": "(auth != null && root.child('owners').child($gid).child(auth.uid).exists()) || (auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid && root.child('games').child($gid).child('approved').child($pid).val() === auth.uid)",
+            ".validate": "newData.isString() && newData.val().length < 20000",
+            ".read": "auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid && root.child('games').child($gid).child('approved').child($pid).val() === auth.uid"
+          },
+          ".read": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()"
+        },
+        "inits": {
+          ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+          "$pid": {
+            ".write": "auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid",
+            ".validate": "newData.hasChildren(['v','t'])",
+            ".read": "auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid",
+            "v": {
+              ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 60 && newData.val() % 1 === 0"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          ".read": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()"
+        },
+        "approved": {
+          ".read": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+          "$pid": {
+            ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+            ".validate": "newData.isString() && newData.val().length > 0"
+          }
+        },
+        "shared": {
+          ".read": "auth != null",
+          "$pid": {
+            ".write": "(auth != null && root.child('owners').child($gid).child(auth.uid).exists()) || (auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid && root.child('games').child($gid).child('approved').child($pid).val() === auth.uid)",
+            ".validate": "newData.isString() && newData.val().length < 20000"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "dmkeys": {
+      "$gid": {
+        ".read": false,
+        "$key": {
+          ".write": "auth != null && !root.child('dmkeys').child($gid).exists()",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "owners": {
+      "$gid": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && newData.isString() && root.child('dmkeys').child($gid).child(newData.val()).exists()"
+        }
+      }
+    },
+    "dm": {
+      "$gid": {
+        ".read": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+        ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()"
+      }
+    },
+    "games": {
+      "$gid": {
+        ".read": "auth != null",
+        "live": {
+          ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()"
+        },
+        "party": {
+          ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()"
+        },
+        "claimed": {
+          "$pid": {
+            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || !data.exists() || data.val() === auth.uid)",
+            ".validate": "newData.val() === auth.uid"
+          }
+        },
+        "sheets": {
+          "$pid": {
+            ".write": "auth != null && (root.child('owners').child($gid).child(auth.uid).exists() || root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid)",
+            ".validate": "newData.isString() && newData.val().length < 20000"
+          }
+        },
+        "inits": {
+          ".write": "auth != null && root.child('owners').child($gid).child(auth.uid).exists()",
+          "$pid": {
+            ".write": "auth != null && root.child('games').child($gid).child('claimed').child($pid).val() === auth.uid",
+            ".validate": "newData.hasChildren(['v', 't']) && newData.child('v').isNumber()"
+          }
+        }
+      }
+    }
+  }
+}

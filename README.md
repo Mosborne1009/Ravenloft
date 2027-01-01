@@ -1,1 +1,85 @@
-# Ravenloft
+# Critical Cowboy • test-build
+
+[Preview](https://ayalciobotaru.github.io/Ravenloft-test/) uses **ravenloft-test-ayal**.
+[Production](https://mosborne1009.github.io/Ravenloft/) uses **dnd-app-58c89**.
+Keep main and the live Firebase project outside preview development. Never merge
+the test branch wholesale into production. Its config.js intentionally disables
+sharing until the preview build generates test-config.js. No cold offline startup.
+
+## Development and checks
+
+Use Node 24, npm and Java 21+. From this branch run
+
+```sh
+npm ci
+npx playwright install chromium --only-shell
+npm test
+node build-test.mjs dist-local
+```
+
+Serve dist-local with a local static server for manual testing. Use a **new**
+output folder per build. The builder refuses existing folders to avoid stale
+production files. Manual sharing connects to test Firebase. Use synthetic data.
+
+Automated checks use demo-ravenloft on loopback. Keep ports 4173, 9000 and
+9099 free. The first run downloads the emulator. Never connect a shared
+emulator because the rules suite clears its namespace. Expected denied
+operations log warnings. The rules suite reproduces the broad read in
+test/review.rules.json before loading database.rules.json. Playwright serves
+the generated HTML locally, substitutes the locked Firebase modules and
+connects to Authentication and Database emulators. Three independent Chromium
+sessions test claiming, approval, sheet visibility, edits, reload, release
+and reclaim. These checks do not exercise the external CDN or live accounts.
+
+## Preview release
+
+1. Push reviewed changes to test-build. [Source CI](https://github.com/Mosborne1009/Ravenloft/actions/workflows/test-build.yml)
+   runs both suites and builds the static artifact. It has no deployment credentials.
+2. The [preview workflow](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml)
+   checks the branch tip every 15 minutes and on manual dispatch. GitHub can
+   delay scheduled runs. It requires a successful push run for that exact
+   revision, rebuilds from that commit without npm dependencies and publishes
+   only the generated site. Check version.txt on the preview for the source SHA.
+3. If a check fails, inspect the failing run. Fix forward or revert the
+   affected test-build change with a new commit. Run the checks again.
+   For an urgent freeze disable the preview workflow and cancel queued runs.
+   The preview repository's static files are the legacy snapshot. The workflow
+   is authoritative. No workflow publishes Firebase rules or syncs campaigns.
+
+## Private sheets and test data
+
+Create a shared game in Party. Send only the player URL. Verify the claimant
+out of band before selecting **Approve sheet**. The player selects **Check
+access**. To transfer, release the claim, review or archive existing contents
+and verify the new player before granting access. A DM link grants ongoing
+access. Treat its fragment and the browser profile as secrets.
+
+The DM state and individual sheets are separate. Never use the same browser
+profile for different DM campaigns. The application compares timestamps and
+can overwrite another campaign with newer local state.
+
+For an explicitly authorized one-way refresh on Windows with PowerShell 7,
+Edge and the appropriate Firebase CLI login, run `npm run firebase:sync-test`.
+It reads production, backs up test and creates new test campaigns. It never
+updates previous copies. Use the matching .cmd file under
+%LOCALAPPDATA%/Ravenloft-Test/<timestamp> for each campaign. Keep all files
+together and private. DM URLs and before.dpapi are encrypted for that Windows
+account. Never commit these files. The command uses firebase-tools internals,
+so check compatibility before upgrading. It does not run in CI.
+
+The import excludes sheet inventory and notes, resets identities and claims,
+and fills missing numeric combat stats from the party record. It retains
+character names, combat logs, images, attacks, resistances and encounter loot.
+This is **not anonymized**. Review free text before granting access.
+A backup made through the app contains campaign state only. It omits DM keys,
+claims, approvals and separate sheets. Import replaces state and may sync.
+
+See [Security migration](SECURITY-MIGRATION.md) before any rules change.
+
+## Combat baseline
+
+Preserve the 2024 baseline with house rules. Natural 20 on a death save
+grants two successes and natural 1 two failures. Graze counts as a miss.
+Friendly fire is excluded from offensive totals. Combat characterization,
+including initiative ties, round resets, snapshot redaction and the resolved
+exhaustion description, remains Phase 2 work.

@@ -1,0 +1,20 @@
+name: Isolated test build
+on:
+  push:
+    branches: [test-build]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node build-test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: critical-cowboy-test
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

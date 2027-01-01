@@ -5,10 +5,15 @@ import { readFile } from 'node:fs/promises';
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
 test.beforeEach(async ({ page }) => {
-  // Playwright gives each test fresh storage. Serve only the inline application.
+  // Playwright gives each test fresh storage. Serve only local HTML and reference modules.
   await page.route('**/*', route => route.request().isNavigationRequest()
     ? route.fulfill({ contentType: 'text/html', body: html })
     : route.fulfill({ status: 204 }));
+  await page.route(/^http:\/\/127\.0\.0\.1\/data\/[a-z]+\.mjs$/, route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ path: '.' + path, contentType: 'text/javascript' });
+  });
+  page.on('pageerror', error => { throw error; });
   await page.clock.install({ time: new Date('2027-01-01T00:00:00Z') });
   await page.clock.pauseAt(new Date('2027-01-01T00:00:01Z'));
   await page.addInitScript(() => {
@@ -180,4 +185,26 @@ test('player effects play once per new event ID', async ({ page }) => {
   await page.clock.runFor(4000);
   expect(await play('new')).toBe(0);
   expect(await play('another')).toBe(1);
+});
+
+test('reference lookups preserve aliases, derived choices and campaign overrides', async ({ page }) => {
+  const values = await page.evaluate(() => {
+    S.tpl.Wolf = [40, 15, 6, 'Custom wolf'];
+    S.enc.Patrol = [['Wolf', 2]];
+    return {
+      template: T().Wolf, original: TPL.Wolf, initiative: ib('Wolf'),
+      feature: PFO('Wolf').t, encounter: EN().Patrol,
+      alias: SPL['acid arrow'] === SPL["melf's acid arrow"],
+      dice: SPL['acid arrow'].d, effect: SPF(' Hunter’s Mark '),
+      mastery: HNT[nk(' Longsword ')], potion: ITEMS['Potion of Healing'],
+      scroll: LL.includes('Scroll of Fire Bolt')
+    };
+  });
+  expect(values).toEqual({
+    template: [40, 15, 6, 'Custom wolf'], original: [11, 13], initiative: 6,
+    feature: 'Custom wolf', encounter: [['Wolf', 2]],
+    alias: true, dice: '4d4', effect: ["Hunter's Mark", "Hunter's Mark", null, 1],
+    mastery: expect.stringContaining('Mastery: Sap'), potion: 'Drink to regain 2d4+2 HP.',
+    scroll: true
+  });
 });

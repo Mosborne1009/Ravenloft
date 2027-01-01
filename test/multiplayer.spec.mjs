@@ -34,6 +34,9 @@ async function open(browser, url) {
     const u = new URL(route.request().url())
     if (u.hostname === '127.0.0.1' && ['9000','9099'].includes(u.port)) return route.continue()
     if (u.origin === origin && u.pathname === '/') return route.continue()
+    if (u.origin === origin && /^\/data\/[a-z]+\.mjs$/.test(u.pathname)) {
+      return route.fulfill({path:join(out,u.pathname),contentType:'text/javascript'})
+    }
     if (u.origin === origin && u.pathname === '/test-config.js') {
       return route.fulfill({contentType:'text/javascript',body:`window.FB_CONFIG={
         projectId:'demo-ravenloft',apiKey:'demo',appId:'demo',

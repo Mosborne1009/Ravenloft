@@ -106,3 +106,20 @@ contexts against the emulators.
   name. Review this separately before treating snapshots as fully redacted.
 - During ongoing DM sync, equal timestamps are ignored. The tests do not
   establish conflict resolution for concurrent offline edits.
+
+## Reference data
+
+Serve the checkout over HTTP so browsers can load the ES modules in
+`data/`. For example, run `python3 -m http.server 8080 --bind 127.0.0.1`
+and visit [localhost](http://127.0.0.1:8080/). Raw checkout sharing stays
+disabled. Opening index.html as a local file can block module imports.
+
+- `monsters.mjs` holds default templates, features, encounters and initiative.
+- `actions.mjs` holds damage types, attacks, weapons, masteries and hints.
+- `conditions.mjs` holds resolved descriptions and quick picks.
+- `spells.mjs` holds spell records, aliases and condition presets.
+- `items.mjs` holds items and derives scroll choices from actions.
+
+The module script in index.html supplies the existing classic handlers with
+these tables before startup. Custom templates and encounters stay in the
+campaign. The preview builder copies the modules into dist/data.

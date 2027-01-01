@@ -124,3 +124,12 @@ and the preview revision matched 4340ec3. The user approved Phase 2.
 The macOS refresh verified two new copies, five characters, eleven battles
 and three sheets. Launcher decryption was checked without opening the games.
 Production remains unchanged.
+
+### Phase 3A — reference extraction
+
+The five modules in data/ matched all 16 effective Phase 2 tables at
+4340ec3, including key order. The duplicate exhaustion description was
+removed. Use HTTP for local review. The expanded suite passed six rules
+results and fifteen browser tests locally. Verify the deployed revision and
+review monster overrides, spell hints, conditions and loot before 3B.
+Phase 3B will extract combat calculations while preserving save ordering.

@@ -146,3 +146,18 @@ Check CI and version.txt before reviewing 3B. The last three preview runs
 were manual. If scheduling lags, run Publish verified preview on preview
 after the test-build push passes. Review turn wrap, health and player views
 before Phase 3C starts schema validation and migration work.
+
+### Phase 3C — campaign compatibility and storage
+
+The user approved Phase 3B at c764c8b. Phase 3C adds the version 1
+campaign loader in schemas/campaign.mjs and the browser storage adapter in
+services/storage.mjs. See README.md for recovery and import behavior.
+An isolated Chromium upgrade from c764c8b preserved a synthetic campaign
+and timestamp across two reloads. Local checks covered schema migration,
+quota failure, unsupported versions and pending DM uploads. No live data
+refresh or production migration was performed for this phase.
+
+Confirm the deployed revision before reviewing an existing test campaign.
+Use a disposable unshared profile for replacement imports. After approval,
+Phase 3D will separate multiplayer and Firebase services. Review simultaneous
+DM writes and claim revocation separately.

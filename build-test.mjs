@@ -9,7 +9,7 @@ const html = readFileSync('index.html', 'utf8')
   .replace('<title>', '<title>TEST · ')
   .replace('<body>', '<body><div style="text-align:center;background:#ffcf60;color:#191919;font:bold 14px system-ui;padding:5px">TEST BUILD · Test Firebase · Synthetic campaigns only</div>')
 assert(html.includes('TEST BUILD'))
-assert(html.includes("indexedDB.open('test-rcl'"))
+assert(html.includes("openMirror('test-rcl'"))
 assert.doesNotMatch(html, /src=["']config\.js|firebaseio\.com|firebasedatabase\.app|["']rcl(?:_|["'])/)
 const config = JSON.parse(readFileSync('test-firebase.json', 'utf8'))
 assert.equal(config.projectId, 'ravenloft-test-ayal')
@@ -19,7 +19,7 @@ assert.equal(config.authDomain, 'ravenloft-test-ayal.firebaseapp.com')
 assert(html.includes('src="test-config.js"'))
 writeFileSync(out + '/test-config.js', 'window.FB_CONFIG = ' + JSON.stringify(config) + ';')
 writeFileSync(out + '/index.html', html)
-for (const directory of ['data', 'domain']) {
+for (const directory of ['data', 'domain', 'schemas', 'services']) {
   mkdirSync(out + '/' + directory)
   for (const file of readdirSync(directory).filter(name => name.endsWith('.mjs'))) {
     copyFileSync(directory + '/' + file, out + '/' + directory + '/' + file)

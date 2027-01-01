@@ -55,8 +55,8 @@ function rollA(){const e=$("#ma"),v=e.value.trim(),src=v&&!/^\d+$/.test(v)?v:SPD
 function fillH(){const h=$("#sph");if(!h)return;const k=nk($("#mx").value),sp=SPL[k];h.textContent=sp?("Level "+(sp.lv||"cantrip")+(sp.d?" · "+sp.d+" "+sp.t:"")+(sp.sv?" · "+sp.sv:"")+(sp.k?" · concentration":"")+(sp.note?" · "+sp.note:"")+(h.dataset.r||"")):(HNT[k]||"")}
 const PFO=t=>{const x=(S.tpl||{})[t],b=PF[t]||{};return x&&x[3]?{...b,t:x[3]}:b};
 /* ================= state ================= */
-let S;try{S=JSON.parse(localStorage.getItem("rcl"))}catch(e){}S=S||{party:[],battles:[],cur:null};
-S.tpl=S.tpl||{};S.enc=S.enc||{};
+let S, campaign, storage, IDB
+
 /* which shared game is this, and is this device the DM? */
 const QS=new URLSearchParams(location.search),HK=(location.hash.match(/dm=([\w-]+)/)||[])[1];
 let GAME=null;try{GAME=JSON.parse(localStorage.getItem('rcl_game'))}catch(e){}
@@ -66,11 +66,11 @@ if(GID&&KEY){GAME={g:GID,k:KEY};try{localStorage.setItem('rcl_game',JSON.stringi
 const ISPL=!!GID&&!KEY;
 let ET=null;let tab="combat",mode=ISPL?"pl":"dm",share=false,P=null,PP=null,modal=null,info=null,dg=null,ED=null,LOGS={},RCK='';
 try{share=localStorage.getItem('rcl_share')=='1'}catch(e){}
-let UN=[],prevS=JSON.stringify(S.cur),VD={},pdone=false;
+let UN=[],prevS=null,VD={},pdone=false;
 let seenC=false,LO={};function tl(i){LO[i]=!LO[i];render()}
 let PI='';
 let NETA=null,UID=null,ISDM=false,CL={},SH={},PL=[],PK='',pTab='b',shOpen=false,SHM='',shT=null,NETERR='',CONN=false,INITS={},INA={},LIVEJ='',SYNC=false,pushT=null,LT=0,DEV='';
-try{LT=+localStorage.getItem('rcl_t')||0;DEV=localStorage.getItem('rcl_dev')||'';if(!DEV){DEV=U()+U();localStorage.setItem('rcl_dev',DEV)}}catch(e){}
+try{DEV=localStorage.getItem('rcl_dev')||'';if(!DEV){DEV=U()+U();localStorage.setItem('rcl_dev',DEV)}}catch(e){}
 const B=()=>'games/'+GID+'/';
 /* ================= helpers ================= */
 const T=()=>({...TPL,...(S.tpl||{})}),EN=()=>({...(S.enc||{}),...ENC});
@@ -88,7 +88,15 @@ const pst=p=>[p.pp?'Passive Perception '+p.pp:'',p.dc?'Spell DC '+p.dc:'',p.sp?'
 const agg = logs => statistics.aggregate(logs, S.party)
 window.alert=function(m){document.body.insertAdjacentHTML('beforeend',`<div class=ov id=al><div class=card><p>${E(m)}</p><button class=p onclick="document.getElementById('al').remove()">OK</button></div></div>`)};
 /* ================= saving, undo ================= */
-const IDB=(()=>{const o=new Promise((res,rej)=>{try{const r=indexedDB.open('rcl',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej()}catch(e){rej()}});return{get:()=>o.then(d=>new Promise(r=>{const q=d.transaction('k').objectStore('k').get('s');q.onsuccess=()=>r(q.result);q.onerror=()=>r()})).catch(()=>{}),set:v=>o.then(d=>{d.transaction('k','readwrite').objectStore('k').put(v,'s')}).catch(()=>{})}})();
+function replaceCampaign(state) {
+  S = state
+  UN = []
+  prevS = JSON.stringify(S.cur)
+}
+async function saveMirror(json, time, localSaved) {
+  const mirrored = await IDB.set(json, time).catch(() => false)
+  if (!localSaved && !mirrored) alert('Browser storage failed. Export JSON before closing this tab.')
+}
 function sv(){
 const c=S.cur;
 if(c)c.cs.forEach(x=>{if(x.type=='pc'&&x.pid){const q=S.party.find(z=>z.id==x.pid);if(q){q.hp=x.hp;q.dead=x.dead?1:0}}});
@@ -99,8 +107,9 @@ if(now!==prevS){
 try{const p=JSON.parse(prevS);if(p&&c&&p.id==c.id){const dd=c.cs.filter(x=>x.type=='en'&&x.hp<=0&&((p.cs.find(y=>y.id==x.id)||{}).hp||0)>0);if(dd.length)slay(dd);const dn=c.cs.filter(x=>x.type=='pc'&&x.hp<=0&&!x.dead&&((p.cs.find(y=>y.id==x.id)||{}).hp||0)>0),dx=c.cs.filter(x=>x.type=='pc'&&x.dead&&!((p.cs.find(y=>y.id==x.id)||{}).dead));if(dx.length)fell(dx,1);else if(dn.length)fell(dn,0);if(c.won){const r=Math.max(CFXT,FXT)-Date.now();if(r>0)setTimeout(()=>render(),r+80)}}}catch(e){}
 UN.push(prevS);if(UN.length>25)UN.shift();prevS=now}
 LT=Date.now();
-try{localStorage.setItem('rcl',JSON.stringify(S));localStorage.setItem('rcl_t',LT)}catch(e){}
-bc();render();IDB.set(JSON.stringify(S));pubParty();dmPush()}
+const json = JSON.stringify(S)
+const localSaved = storage.writeLocal('rcl', json, LT)
+bc();render();saveMirror(json, LT, localSaved);pubParty();dmPush()}
 function undo(){if(!UN.length)return;prevS=UN.pop();S.cur=JSON.parse(prevS);if(S.cur&&S.battles.length&&S.battles[S.battles.length-1].id==S.cur.id)S.battles.pop();sv()}
 /* ================= live sharing ================= */
 const hid = actor => visibility.hidden(actor)
@@ -199,12 +208,27 @@ function rmP(id){dlg('Remove this character?','',()=>{S.party=S.party.filter(p=>
 function delB(id){dlg('Delete this battle?','',()=>{S.battles=S.battles.filter(b=>b.id!=id);sv()},'Delete')}
 function tlog(id){LOGS[id]=!LOGS[id];render()}
 function exp(){$("#bk").value=JSON.stringify(S);$("#bk").select()}
-function imp(){let d;try{d=JSON.parse($('#bk').value);if(!d.party||!d.battles)throw 0}catch(e){return alert('That does not look like a valid backup.')}dlg('Replace all current data with this backup?','',()=>{S=d;S.tpl=S.tpl||{};S.enc=S.enc||{};sv()},'Import')}
+function imp() {
+  let next
+  try { next = campaign.parseCampaign($('#bk').value) }
+  catch { return alert('This backup is invalid or from an unsupported version. No changes were made.') }
+  dlg('Replace all current data with this backup?', '', () => {
+    replaceCampaign(next)
+    sv()
+  }, 'Import')
+}
 /* ================= prep ================= */
 function addT(){const n=$('#tn').value.trim(),h=+$('#th').value,a=+$('#ta').value,b=+$('#ti').value||0,nt=$('#tnote').value.trim();if(!n||!h)return;S.tpl=S.tpl||{};if(ET&&ET!=n&&!TPL[ET]){delete S.tpl[ET];if((S.img||{})[ET]){S.img[n]=S.img[ET];delete S.img[ET]}}S.tpl[n]=[h,a||10,b,nt];ET=null;sv()}
 function editT(k){ET=k;render();const f=document.getElementById('tform');f&&f.scrollIntoView({behavior:'smooth',block:'start'})}
 function delT(k){dlg(TPL[k]?'Reset to default?':'Delete enemy?','<div class=mu>'+E(k)+(TPL[k]?' goes back to its built-in numbers.':' is removed from your library. Saved encounters that use it will skip it.')+'</div>',()=>{delete S.tpl[k];ET=null;sv()},'Confirm')}
-function impL(txt){let d;try{d=JSON.parse(txt)}catch(e){return alert('That is not a valid library file.')}const m=d.monsters||{};let k=0;S.tpl=S.tpl||{};for(const n in m){const v=m[n];if(Array.isArray(v)&&v[0]>0){S.tpl[n]=[+v[0],+v[1]||10,+v[2]||0,v[3]||''];k++}}if(d.enc)for(const n in d.enc){S.enc[n]=d.enc[n];k++}if(d.loot){S.loot=S.loot||{};for(const n in d.loot)S.loot[n]=d.loot[n]}sv();alert('Imported '+k+' entries.')}
+function impL(txt) {
+  let result
+  try { result = campaign.mergeLibrary(S, txt) }
+  catch { return alert('That is not a valid library file.') }
+  S = result.next
+  sv()
+  alert('Imported ' + result.count + ' entries.')
+}
 function impF(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>impL(r.result);r.readAsText(f);el.value=''}
 function saveE(){
 const n=$('#en').value.trim(),l=[];
@@ -273,7 +297,15 @@ try{history.replaceState(null,'','?g='+GID+'#dm='+KEY)}catch(e){}
 render();await netStart()}
 function cp(id){const e=document.getElementById(id);if(!e)return;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(e.value).then(()=>alert('Copied.'),()=>e.select());else e.select()}
 function dmPush(){if(!NETA||!ISDM||!SYNC)return;clearTimeout(pushT);pushT=setTimeout(()=>{NETA.set('dm/'+GID,{j:JSON.stringify(S),t:LT,d:DEV}).catch(()=>{})},600)}
-function dmAdopt(r){try{const d=JSON.parse(r.j);if(!d||!d.party||!d.battles)return;S=d;S.tpl=S.tpl||{};S.enc=S.enc||{};LT=r.t;UN=[];prevS=JSON.stringify(S.cur);try{localStorage.setItem('rcl',r.j);localStorage.setItem('rcl_t',LT)}catch(e){}IDB.set(r.j);render()}catch(e){}}
+function dmAdopt(state, timestamp) {
+  clearTimeout(pushT)
+  replaceCampaign(state)
+  LT = timestamp
+  const json = JSON.stringify(S)
+  const saved = storage.writeLocal('rcl', json, LT)
+  saveMirror(json, LT, saved)
+  render()
+}
 function applyInits(){if(!S.cur||!S.cur.rc)return;let ch=false;for(const pid in INITS){const e=INITS[pid];if(!e||INA[pid]===e.t)continue;INA[pid]=e.t;const c=S.cur.cs.find(x=>x.type=='pc'&&x.pid==pid),v=+e.v;if(!c||isNaN(v))continue;c.init=Math.max(-10,Math.min(60,Math.round(v)));c.rdy=true;ch=true}if(ch)sv()}
 async function netStart(){
 if(!window.FB_CONFIG||!GID||NETA)return;
@@ -298,11 +330,43 @@ A.on(bp+'claimed',v=>{
   if(!ISDM&&previous!==myPid())watchMySheet();
   render()
 });
-if(ISDM)A.on(bp+'sheets',v=>{SH={};for(const k in v||{}){try{SH[k]=JSON.parse(v[k])}catch(e){}}if(ISDM)syncSheets();render()});
-if(ISDM)A.on(bp+'inits',v=>{INITS=v||{};applyInits()})};
+if(ISDM)A.on(bp+'sheets',v=>{SH={};for(const k in v||{}){try{SH[k]=JSON.parse(v[k])}catch(e){}}if(ISDM && SYNC)syncSheets();render()});
+if(ISDM)A.on(bp+'inits',v=>{INITS=v||{};if(SYNC)applyInits()})};
 A.on('.info/connected',v=>{CONN=!!v;render()});
 /* the DM's own data syncs first, so an out-of-date device never overwrites a newer one */
-if(ISDM)A.on('dm/'+GID,r=>{if(!SYNC){SYNC=true;if(r&&r.t>LT)dmAdopt(r);else dmPush();pubParty();bc();subs();return}if(r&&r.d!=DEV&&r.t>LT){dmAdopt(r);pubParty();bc()}});
+if (ISDM) {
+  let paused = false
+  A.on('dm/' + GID, record => {
+    if (paused) return
+    let incoming
+    if (record != null) {
+      try {
+        if (!Number.isFinite(record.t) || record.t < 0) throw new Error()
+        incoming = campaign.parseCampaign(record.j)
+      } catch {
+        paused = true
+        SYNC = false
+        clearTimeout(pushT)
+        NETERR = 'DM sync paused. The shared save is invalid or from an unsupported version. Export your local game before reloading.'
+        render()
+        alert(NETERR)
+        return
+      }
+    }
+    if (!SYNC) {
+      SYNC = true
+      if (incoming && record.t > LT) dmAdopt(incoming, record.t)
+      else dmPush()
+      pubParty()
+      bc()
+      subs()
+    } else if (incoming && record.d != DEV && record.t > LT) {
+      dmAdopt(incoming, record.t)
+      pubParty()
+      bc()
+    }
+  })
+}
 else subs();
 render()
 }catch(e){const c=String(e&&(e.code||e.message)||'');NETERR='Couldn’t connect to the shared game. '+(/auth\//.test(c)?'Check that Anonymous sign-in is turned on in Firebase.':'Check your connection and reload.')+(c?' ('+c.slice(0,80)+')':'');render()}}
@@ -449,6 +513,12 @@ import * as healthRules from './domain/health.mjs'
 import * as turnRules from './domain/turns.mjs'
 import * as combatStats from './domain/statistics.mjs'
 import * as playerView from './domain/snapshot.mjs'
+import * as schema from './schemas/campaign.mjs'
+import * as persistence from './services/storage.mjs'
+
+campaign = schema
+storage = persistence
+IDB = storage.openMirror('rcl')
 
 health = healthRules
 turns = turnRules
@@ -459,7 +529,27 @@ visibility = playerView
   { ...monsters, ...actions, ...conditions, ...spells, ...items })
 
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if(!ISPL)IDB.get().then(v=>{let d;try{d=v&&JSON.parse(v)}catch(e){}if(d&&!S.party.length&&!S.battles.length&&!S.cur&&(d.party.length||d.battles.length||d.cur)){S=d;S.tpl=S.tpl||{};S.enc=S.enc||{};prevS=JSON.stringify(S.cur);render()}else IDB.set(JSON.stringify(S))});
-render();
-netStart();
+function recovery(raw, mirror) {
+  const app = $('#app')
+  app.innerHTML = '<div class=card><h2>Campaign could not be loaded</h2><p>Storage could not be read or a save uses an unsupported format. No campaign was replaced. Keep these files private. Open a fresh browser profile to import a compatible backup.</p></div>'
+  for (const [label, value] of Object.entries({ local: raw, mirror })) {
+    if (value == null) continue
+    const link = document.createElement('a')
+    link.download = 'campaign-' + label + '.json'
+    link.href = URL.createObjectURL(new Blob([value], { type: 'application/json' }))
+    link.textContent = 'Download ' + label + ' copy'
+    app.firstChild.append(link, document.createElement('br'))
+  }
+}
+
+// Finish both reads before enabling edits or starting the DM listener.
+const loaded = ISPL ? { state: schema.emptyCampaign(), timestamp: 0 }
+  : await storage.restore('rcl', IDB).catch(() => ({ blocked: true }))
+if (loaded.blocked) recovery(loaded.raw, loaded.mirror)
+else {
+  replaceCampaign(loaded.state)
+  LT = loaded.timestamp
+  render()
+  netStart()
+}
 </script></body></html>

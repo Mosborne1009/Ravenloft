@@ -34,7 +34,7 @@ async function open(browser, url) {
     const u = new URL(route.request().url())
     if (u.hostname === '127.0.0.1' && ['9000','9099'].includes(u.port)) return route.continue()
     if (u.origin === origin && u.pathname === '/') return route.continue()
-    if (u.origin === origin && /^\/(?:data|domain)\/[a-z]+\.mjs$/.test(u.pathname)) {
+    if (u.origin === origin && /^\/(?:data|domain|schemas|services)\/[a-z]+\.mjs$/.test(u.pathname)) {
       return route.fulfill({path:join(out,u.pathname),contentType:'text/javascript'})
     }
     if (u.origin === origin && u.pathname === '/test-config.js') {
@@ -126,7 +126,8 @@ test('second DM adopts newer saves and ignores older or equal timestamps', async
   const timestamp = await second.evaluate(() => LT)
   // Feed competing writes through the emulator with explicit device times.
   const send = (t,hp) => first.evaluate(({t,hp}) => {
-    const j = JSON.stringify({...S, party:[{...S.party[0], hp}]})
+    // Simulate an older DM client writing a pre-versioned campaign.
+    const j = JSON.stringify({...S, schemaVersion:undefined, party:[{...S.party[0], hp}]})
     return NETA.set('dm/'+GID,{j,t,d:DEV})
   }, {t,hp})
   await second.evaluate(() => {
@@ -138,4 +139,17 @@ test('second DM adopts newer saves and ignores older or equal timestamps', async
     await second.waitForFunction(value => window.received.includes(value),hp)
     expect(await second.evaluate(() => S.party[0].hp)).toBe(offset > 0 ? hp : 20)
   }
+
+  expect(await second.evaluate(() => [S.schemaVersion, LT, JSON.parse(localStorage['test-rcl']).schemaVersion]))
+    .toEqual([1, timestamp+1, 1])
+  // A newer unsupported snapshot must cancel the pending local write.
+  await second.evaluate(() => { S.party[0].hp = 13; sv() })
+  await first.evaluate(() => NETA.set('dm/'+GID, {
+    j:JSON.stringify({...S, schemaVersion:99}), t:Date.now()+5000, d:DEV
+  }))
+  await expect(second.locator('#al')).toContainText('DM sync paused')
+  expect(await second.evaluate(() => [SYNC, S.party[0].hp])).toEqual([false,13])
+  const third = await open(browser, await first.locator('#lk2').inputValue())
+  await expect(third.locator('#al')).toContainText('DM sync paused')
+  expect(await third.evaluate(() => [SYNC, S.party.length])).toEqual([false,0])
 })

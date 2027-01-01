@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/*', route => route.request().isNavigationRequest()
     ? route.fulfill({ contentType: 'text/html', body: html })
     : route.fulfill({ status: 204 }));
-  await page.route(/^http:\/\/127\.0\.0\.1\/(?:data|domain)\/[a-z]+\.mjs$/, route => {
+  await page.route(/^http:\/\/127\.0\.0\.1\/(?:data|domain|schemas|services)\/[a-z]+\.mjs$/, route => {
     const path = new URL(route.request().url()).pathname;
     return route.fulfill({ path: '.' + path, contentType: 'text/javascript' });
   });
@@ -21,6 +21,7 @@ test.beforeEach(async ({ page }) => {
     Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   });
   await page.goto('http://127.0.0.1/');
+  await page.locator('.tabs').waitFor({ state: 'attached' });
 });
 
 async function battle(page, ...actors) {
@@ -207,4 +208,111 @@ test('reference lookups preserve aliases, derived choices and campaign overrides
     mastery: expect.stringContaining('Mastery: Sap'), potion: 'Drink to regain 2d4+2 HP.',
     scroll: true
   });
+});
+
+test('legacy browser saves migrate without changing the DM timestamp', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.rcl = JSON.stringify({ party: [{ id: 'a', name: 'Ash', max: 10 }], battles: [] });
+    localStorage.rcl_t = '1234';
+  });
+  await page.reload();
+  await page.locator('.tabs').waitFor({ state: 'attached' });
+  expect(await page.evaluate(() => [S.schemaVersion, S.party[0].name, LT, localStorage.rcl_t]))
+    .toEqual([1, 'Ash', 1234, '1234']);
+  expect(await page.evaluate(() => JSON.parse(localStorage.rcl))).toMatchObject({ schemaVersion: 1 });
+  expect(await page.evaluate(async () => JSON.parse(await IDB.get()))).toMatchObject({ schemaVersion: 1 });
+});
+
+test('IndexedDB recovers a legacy library even without party members', async ({ page }) => {
+  await page.evaluate(async () => {
+    await IDB.set(JSON.stringify({ party: [], battles: [], tpl: { Sprite: [4, 12] } }));
+    localStorage.removeItem('rcl');
+  });
+  await page.reload();
+  await page.locator('.tabs').waitFor({ state: 'attached' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.rcl))).toMatchObject({
+    schemaVersion: 1, tpl: { Sprite: [4, 12] }
+  });
+});
+
+test('incompatible saves are preserved without overwriting either browser copy', async ({ page }) => {
+  await page.evaluate(async () => {
+    await IDB.set('{"party":[],"battles":[]}');
+    localStorage.rcl = '{"schemaVersion":999,"party":[],"battles":[]}';
+  });
+  await page.reload();
+  await expect(page.locator('#app')).toContainText('Campaign could not be loaded');
+  expect(await page.evaluate(async () => [localStorage.rcl, await IDB.get()])).toEqual([
+    '{"schemaVersion":999,"party":[],"battles":[]}', '{"party":[],"battles":[]}'
+  ]);
+});
+
+test('invalid import leaves the active battle and undo history intact', async ({ page }) => {
+  await battle(page, { id: 'Ash' });
+  const result = await page.evaluate(() => {
+    tab = 'party';
+    render();
+    const before = JSON.stringify([S, UN, LT, localStorage.rcl]);
+    $('#bk').value = '{"party":{},"battles":[]}';
+    imp();
+    return [before === JSON.stringify([S, UN, LT, localStorage.rcl]), !!dg, !!$('#al')];
+  });
+  expect(result).toEqual([true, false, true]);
+});
+
+test('confirmed legacy import starts a new undo history', async ({ page }) => {
+  await battle(page, { id: 'Ash' });
+  const result = await page.evaluate(() => {
+    tab = 'party';
+    render();
+    $('#bk').value = '{"party":[],"battles":[]}';
+    imp();
+    dgGo();
+    undo();
+    return [S.schemaVersion, S.cur, UN.length, JSON.parse(localStorage.rcl).party];
+  });
+  expect(result).toEqual([1, null, 0, []]);
+});
+
+test('a newer mirror restores HP and its own timestamp after a failed local write', async ({ page }) => {
+  await page.evaluate(async () => {
+    const save = hp => JSON.stringify({ party: [{ id: 'a', name: 'Ash', hp, max: 20 }], battles: [] });
+    localStorage.rcl = save(15);
+    localStorage.rcl_t = '30';
+    await IDB.set(save(8), 40);
+  });
+  await page.reload();
+  await page.locator('.tabs').waitFor({ state: 'attached' });
+  expect(await page.evaluate(() => [S.party[0].hp, LT, localStorage.rcl_t])).toEqual([8, 40, '40']);
+});
+
+test('malformed mirror leaves the primary intact and offers both copies', async ({ page }) => {
+  await page.evaluate(async () => {
+    localStorage.rcl = '{"party":[],"battles":[]}';
+    await IDB.set('{broken');
+  });
+  await page.reload();
+  await expect(page.locator('#app a[download]')).toHaveCount(2);
+  expect(await page.evaluate(async () => [localStorage.rcl, await IDB.get()]))
+    .toEqual(['{"party":[],"battles":[]}', '{broken']);
+});
+
+test('a failed localStorage write survives reload via IndexedDB', async ({ page }) => {
+  await battle(page, { id: 'Ash', hp: 0 });
+  await page.clock.runFor(10);
+  await page.evaluate(async () => {
+    const write = Storage.prototype.setItem;
+    try {
+      Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+      ds('Ash', '20');
+      await IDB.get();
+    } finally {
+      Storage.prototype.setItem = write;
+    }
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.rcl).cur.log.length)).toBe(0);
+  await page.reload();
+  await page.locator('.tabs').waitFor({ state: 'attached' });
+  expect(await page.evaluate(() => [S.cur.cs[0].ok, JSON.parse(localStorage.rcl).cur.log.length]))
+    .toEqual([2, 1]);
 });

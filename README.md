@@ -138,3 +138,31 @@ writing storage, rendering or calling Firebase. Run their unit tests with
 The classic handlers in index.html apply changes, append log entries and
 call the existing save routine. The broadcast handler still adds lifetime
 stats, portraits, victory data and ready checks to the player snapshot.
+
+## Campaign format and recovery
+
+Campaign JSON now carries `schemaVersion: 1`. The loader in
+`schemas/campaign.mjs` accepts unversioned or version 0 campaigns with
+party and battle arrays, fills missing library and combat defaults and
+preserves extra fields. It checks supported structures on startup, import
+and DM sync. Only import trusted files. Structural checks do not sanitize
+HTML or verify the identity of the sender.
+
+- Browser startup reads localStorage and IndexedDB before enabling edits
+  or DM sync. The preview retains its test-specific keys. IndexedDB stores
+  the JSON and its timestamp in one transaction. A newer IndexedDB copy
+  can recover changes after a localStorage write fails. Migration keeps the
+  original timestamp. It does not resolve conflicting edits between devices.
+- If a browser copy fails validation, startup stops before campaign writes
+  or sync. Download both available copies and keep them private. Check for
+  a newer app version before attempting recovery. Inspect a trusted backup
+  in a separate, unshared browser profile. Keep the original profile intact.
+- An incompatible shared campaign pauses DM sync and cancels pending DM
+  uploads. Export local changes privately and check the shared version
+  before reloading. Close stale tabs. Older clients lack this safeguard.
+- A confirmed campaign import replaces the current campaign and clears
+  its undo history. Imports on shared DM devices can propagate. Campaign
+  JSON still excludes separate character sheets, claims and DM credentials.
+
+Run `node --test test/campaign.test.mjs` for schema tests. The full
+`npm test` also checks browser recovery, import and emulator sync.

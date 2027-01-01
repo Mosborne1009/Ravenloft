@@ -58,13 +58,22 @@ The DM state and individual sheets are separate. Never use the same browser
 profile for different DM campaigns. The application compares timestamps and
 can overwrite another campaign with newer local state.
 
-For an explicitly authorized one-way refresh on Windows with PowerShell 7,
-Edge and the appropriate Firebase CLI login, run `npm run firebase:sync-test`.
+For an explicitly authorized one-way refresh, sign in with the appropriate
+Firebase CLI account and run `npm run firebase:sync-test`.
 It reads production, backs up test and creates new test campaigns. It never
-updates previous copies. Use the matching .cmd file under
-%LOCALAPPDATA%/Ravenloft-Test/<timestamp> for each campaign. Keep all files
-together and private. DM URLs and before.dpapi are encrypted for that Windows
-account. Never commit these files. The command uses firebase-tools internals,
+updates previous copies. Keep each timestamped folder private and intact.
+Use each campaign’s launcher to isolate browser storage.
+
+- Windows requires PowerShell 7 and Edge. Open the `.cmd` file under
+  `%LOCALAPPDATA%/Ravenloft-Test/<timestamp>`. DPAPI protects the backup
+  and DM links under that Windows account.
+- macOS requires Google Chrome in Applications. Open the `.command` file
+  under `~/Library/Application Support/Ravenloft-Test/<timestamp>`.
+  The launcher uses the Node executable that ran the sync. Keep the folder
+  name and the corresponding Ravenloft-Test Keychain entry to decrypt
+  `before.sealed` and the DM links. Browser profiles also contain private data.
+
+Never commit these files. The command uses firebase-tools internals,
 so check compatibility before upgrading. It does not run in CI.
 
 The import excludes sheet inventory and notes, resets identities and claims,

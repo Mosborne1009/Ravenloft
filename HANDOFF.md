@@ -1,6 +1,6 @@
 # Critical Cowboy (Ravenloft) development handoff
 
-**2027-01-01 · Continue on `test-build` · Phase 2 characterization tests added locally.**
+**2027-01-01 · Continue on `test-build` · Phase 2 approved on test-build at 4340ec3.**
 
 Phase 1 has a working test environment, private-sheet rules, automated checks and preview deployment. Production still runs the original application and original rules. No production migration has been approved or performed. The goal is to keep the live game playable while making the application easier to change safely.
 
@@ -74,7 +74,7 @@ Read [the operating guide](README.md) and [security migration procedure](SECURIT
 
 The DM registers using a fragment key. Treat that link as a credential. Send only the player link to players. Test players claim a character, then the DM verifies identity and selects **Approve sheet**. The player selects **Check access**. DM ownership permits access to all sheets. Claims alone do not grant private sheet access. Optional party sharing has a separate rules path but no finished UI.
 
-**Data refresh is manual and one-way.** On an authorized Windows machine with PowerShell 7, Edge and appropriate Firebase access, `npm run firebase:sync-test` uses [sync-test.cjs](sync-test.cjs) and [test-shortcuts.ps1](test-shortcuts.ps1). It backs up testing, reads production, generates new IDs and DM keys, writes new test games, and compares the stored results. It does not maintain a continuous mirror. It uses internal Firebase CLI APIs. Recheck them on upgrades.
+**Data refresh is manual and one-way.** On an authorized Windows or macOS machine with the prerequisites in README.md and appropriate Firebase access, `npm run firebase:sync-test` uses [sync-test.cjs](sync-test.cjs) with [Windows launchers](test-shortcuts.ps1) or [Mac launchers](mac-sync.cjs). It backs up testing, reads production, generates new IDs and DM keys, writes new test games, and compares the stored results. It does not maintain a continuous mirror. It uses internal Firebase CLI APIs. Recheck them on upgrades.
 
 - The initial refresh verified two copies, five characters, eleven battles and three sheets. The four-character campaign had ten battles and three sheets. The one-character campaign had one battle and no sheet. These counts describe that snapshot.
 - Claims, approvals, original DM keys, accounts, private sheet inventory and notes were excluded. Names, logs, images, free text, attacks and loot may remain. Treat copies as private. Never commit exports, credentials, launchers or real campaign fixtures.
@@ -119,4 +119,8 @@ Then cover undo, backup round trips, ready checks, victory timing, one-shot effe
 baseline passed. The expanded npm test passed six rules results, twelve
 combat tests and two multiplayer tests on Node 24 and JDK 25. See the
 [README observations](README.md#observations-for-review) before changing
-mechanics. The older exhaustion entry remains in place. No deployment.
+mechanics. [CI passed](https://github.com/Mosborne1009/Ravenloft/actions/runs/53175080150)
+and the preview revision matched 4340ec3. The user approved Phase 2.
+The macOS refresh verified two new copies, five characters, eleven battles
+and three sheets. Launcher decryption was checked without opening the games.
+Production remains unchanged.

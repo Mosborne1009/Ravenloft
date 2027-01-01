@@ -10,13 +10,17 @@ const source = new Client({urlPrefix:'https://dnd-app-58c89-default-rtdb.firebas
 const target = new Client({urlPrefix:'https://ravenloft-test-ayal-default-rtdb.firebaseio.com'})
 const random = n => randomBytes(n).toString('hex')
 const fields = ['cls','rs','atk','lvl','max','ac','sp','pp','dc']
-const dir = path.join(process.env.LOCALAPPDATA,'Ravenloft-Test',new Date().toISOString().replace(/[:.]/g,'-'))
+const mac = process.platform === 'darwin'
+let seal
+const root = mac ? path.join(require('node:os').homedir(),'Library','Application Support') : process.env.LOCALAPPDATA
+const dir = path.join(root,'Ravenloft-Test',new Date().toISOString().replace(/[:.]/g,'-'))
 
 function powershell(command,input='',extra={}) {
   return execFileSync('pwsh.exe',['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop';"+command],
     {input,encoding:'utf8',windowsHide:true,env:{...process.env,SYNC_DIR:dir,...extra}})
 }
 function protect(name,value) {
+  if (mac) return seal(name,value)
   const sealed = powershell(`
     $s=ConvertTo-SecureString ([Console]::In.ReadToEnd()) -AsPlainText -Force
     $encrypted=ConvertFrom-SecureString $s
@@ -26,6 +30,7 @@ function protect(name,value) {
 }
 function launcher(name,gid,key) {
   protect(name,'https://ayalciobotaru.github.io/Ravenloft-test/?g='+gid+'#dm='+key)
+  if (mac) return
   fs.copyFileSync(path.join(__dirname,'test-shortcuts.ps1'),path.join(dir,'launch.ps1'))
   fs.writeFileSync(path.join(dir,name+'.cmd'),'@echo off\r\npwsh.exe -NoProfile -File "%~dp0launch.ps1" "'+name+'"\r\n')
   execFileSync('pwsh.exe',['-NoProfile','-File',path.join(dir,'launch.ps1'),name,'-Check'])
@@ -33,7 +38,8 @@ function launcher(name,gid,key) {
 async function sync(){
   await lib('requireAuth').requireAuth({...lib('auth').getGlobalDefaultAccount(),project})
   const before=(await target.get('/.json')).body
-  fs.mkdirSync(dir,{recursive:true})
+  fs.mkdirSync(dir,{recursive:true,mode:0o700})
+  if (mac) seal = require("./mac-sync.cjs")(dir)
   console.log(dir)
   protect('before', {project,data:before})
   const campaigns=(await source.get('/dm.json')).body

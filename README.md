@@ -8,7 +8,7 @@ sharing until the preview build generates test-config.js. No cold offline startu
 
 ## Development and checks
 
-Use Node 24, npm and Java 21+. From this branch run
+Use Node 24, npm and Java 25+. From this branch run
 
 ```sh
 npm ci

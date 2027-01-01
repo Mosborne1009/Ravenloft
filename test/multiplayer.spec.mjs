@@ -107,3 +107,32 @@ test('DM approval, private sheet, persistence, release and reclaim', async ({bro
   await expect(player.locator('#sh_nt')).toHaveCount(0)
   await joinGame()
 })
+
+test('second DM adopts newer saves and ignores older or equal timestamps', async ({browser}) => {
+  const first = await open(browser, origin)
+  await first.locator('.tabs').getByText('Party',{exact:true}).click()
+  await button(first,'Create shared game').click()
+  await expect(first.getByText(/Connected ✔/)).toBeVisible({timeout:12000})
+  await first.waitForFunction(() => SYNC)
+  await first.evaluate(() => { S.party = [{id:'a', name:'Ash', max:20, hp:20}]; sv() })
+  await first.evaluate(() => new Promise(resolve => {
+    NETA.on("dm/"+GID, r => { if (r && JSON.parse(r.j).party[0]?.hp === 20) resolve(true) })
+  }))
+  const second = await open(browser, await first.locator('#lk2').inputValue())
+  await second.waitForFunction(() => SYNC && S.party[0]?.hp === 20)
+  const timestamp = await second.evaluate(() => LT)
+  // Feed competing writes through the emulator with explicit device times.
+  const send = (t,hp) => first.evaluate(({t,hp}) => {
+    const j = JSON.stringify({...S, party:[{...S.party[0], hp}]})
+    return NETA.set('dm/'+GID,{j,t,d:DEV})
+  }, {t,hp})
+  await second.evaluate(() => {
+    window.received = []
+    NETA.on('dm/'+GID, r => { if (r) window.received.push(JSON.parse(r.j).party[0].hp) })
+  })
+  for (const [offset,hp] of [[-1,10],[0,11],[1,12]]) {
+    await send(timestamp+offset,hp)
+    await second.waitForFunction(value => window.received.includes(value),hp)
+    expect(await second.evaluate(() => S.party[0].hp)).toBe(offset > 0 ? hp : 20)
+  }
+})

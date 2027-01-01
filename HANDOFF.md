@@ -1,6 +1,6 @@
 # Critical Cowboy (Ravenloft) development handoff
 
-**2027-01-01 · Continue on `test-build` · Next work is Phase 2 combat regression tests.**
+**2027-01-01 · Continue on `test-build` · Phase 2 characterization tests added locally.**
 
 Phase 1 has a working test environment, private-sheet rules, automated checks and preview deployment. Production still runs the original application and original rules. No production migration has been approved or performed. The goal is to keep the live game playable while making the application easier to change safely.
 
@@ -96,7 +96,7 @@ Keep review artifacts on agent-conversation. If reopening that exchange, follow 
 
 Decisions were private sheets with DM access and optional explicit sharing, version-controlled CLI-managed rules, test-first implementation and **no cold offline startup**. Preserve GitHub Pages and Firebase Realtime Database. Keep table-specific combat behavior intact. Defer any component framework decision.
 
-### Phase 2 — next coding task
+### Phase 2 — characterization coverage
 
 Start with deterministic characterization tests against the existing index.html. Use synthetic fixtures tagged with the source revision. Reset storage, control randomness and animation timing, and avoid cloud traffic. Extend npm test so every new suite runs in CI. Record current behavior and flag suspected defects separately before changing mechanics.
 
@@ -115,4 +115,8 @@ Then cover undo, backup round trips, ready checks, victory timing, one-shot effe
 - **Phase 4** — introduce Vite, strict TypeScript, Vitest, ESLint and Prettier. Extend CI with formatting, linting, type checking and production build checks. Remove global mutable state and inline handlers incrementally.
 - **Phase 5** — reassess component and UI needs after extraction. No framework rewrite is currently selected.
 
-**Suggested first instruction on the new machine** — Read HANDOFF.md, README.md and SECURITY-MIGRATION.md on test-build. Verify the baseline with npm test. Begin the six Phase 2 characterization suites without changing gameplay, production Firebase or main.
+**Phase 2 local validation** — Against test-build 6b65399, the original
+baseline passed. The expanded npm test passed six rules results, twelve
+combat tests and two multiplayer tests on Node 24 and JDK 25. See the
+[README observations](README.md#observations-for-review) before changing
+mechanics. The older exhaustion entry remains in place. No deployment.

@@ -34,7 +34,7 @@ and reclaim. These checks do not exercise the external CDN or live accounts.
 ## Preview release
 
 1. Push reviewed changes to test-build. [Source CI](https://github.com/Mosborne1009/Ravenloft/actions/workflows/test-build.yml)
-   runs both suites and builds the static artifact. It has no deployment credentials.
+   runs the full suite and builds the static artifact. It has no deployment credentials.
 2. The [preview workflow](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml)
    checks the branch tip every 15 minutes and on manual dispatch. GitHub can
    delay scheduled runs. It requires a successful push run for that exact
@@ -80,6 +80,20 @@ See [Security migration](SECURITY-MIGRATION.md) before any rules change.
 
 Preserve the 2024 baseline with house rules. Natural 20 on a death save
 grants two successes and natural 1 two failures. Graze counts as a miss.
-Friendly fire is excluded from offensive totals. Combat characterization,
-including initiative ties, round resets, snapshot redaction and the resolved
-exhaustion description, remains Phase 2 work.
+Friendly fire is excluded from offensive totals.
+
+[Combat tests](test/combat.spec.mjs) load the checkout HTML with fresh
+browser storage, intercepted requests, seeded randomness and a paused clock.
+Run them alone with `npx playwright test test/combat.spec.mjs --workers=1`.
+The full `npm test` also checks competing DM timestamps in two browser
+contexts against the emulators.
+
+### Observations for review
+
+- Statistics count the full entered heal and damage even when HP caps at
+  maximum or zero. Confirm whether the table wants effective amounts.
+- The snapshot test checks direct enemy fields and pending saves. Conditions
+  are forwarded intact. A condition's source can contain a hidden caster's
+  name. Review this separately before treating snapshots as fully redacted.
+- During ongoing DM sync, equal timestamps are ignored. The tests do not
+  establish conflict resolution for concurrent offline edits.

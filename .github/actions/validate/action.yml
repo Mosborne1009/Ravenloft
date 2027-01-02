@@ -1,0 +1,22 @@
+name: Validate both environments
+description: Run static checks, emulator and browser suites, and both isolated builds
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 25
+    - shell: bash
+      run: |
+        set -euo pipefail
+        npm ci
+        npx playwright install --with-deps chromium --only-shell
+        npm run check
+        npm test
+        npm run build
+        npm run build:production

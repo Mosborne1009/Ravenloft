@@ -14,6 +14,7 @@ Run commands from the repository root. The guides below cover the `test-build` b
 | Locate controllers, screens and services | [Build and UI architecture](../README.md#build-and-ui-architecture) and [multiplayer services](../README.md#multiplayer-services) |
 | Check gameplay expectations before changing combat | [Combat baseline](../README.md#combat-baseline) and [combat calculations](../README.md#combat-calculations) |
 | Restore or import a save | [Campaign format and recovery](../README.md#campaign-format-and-recovery) |
+| Prepare production Pages and rehearse recovery | [Phase 7B](PAGES-RELEASE.md) |
 | Review Firebase permissions, release prerequisites and rollback | [Security migration](SECURITY-MIGRATION.md) |
 
 ## Maintaining the guides

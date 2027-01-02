@@ -1,0 +1,74 @@
+name: Publish production
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: production-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Mosborne1009/Ravenloft' && github.ref_protected
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify protected merge, approval and preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-release.mjs
+      - uses: ./.github/actions/validate
+      - name: Select production output only
+        run: |
+          set -euo pipefail
+          mv -T dist-production site
+          test -s site/config.js
+          echo "$GITHUB_SHA" > site/version.txt
+      - name: Package the verified site
+        run: |
+          set -euo pipefail
+          test -s site/index.html
+          test -s site/version.txt
+          test ! -e site/test-config.js
+          test -z "$(find site -type l -print -quit)"
+          tar -C site -cf site.tar .
+          sha256sum site.tar > site.tar.sha256
+          cat site.tar.sha256 >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            site.tar
+            site.tar.sha256
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Refuse a superseded main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/deploy-pages@v4
+        id: publish

@@ -79,6 +79,10 @@ The January 2 refresh used folder `2027-01-02T03-22-59-167Z`. Both macOS launche
 - Added environment mismatch checks and a production Pages subpath test for local and mirror recovery, player links and DM links with external requests blocked. Fixed Windows Vite fixture path comparison and standardized LF checkouts.
 - All linked worktrees belong under Critical Cowboy/wt. See the [worktree guide](../README.md#worktree-location). No deployment, cloud changes or data sync.
 
+## 2027-01-02 · Phase 7B release rehearsal
+
+Phase 7A merged via PR #1 at bf742d6 and passed CI and live preview verification. Added read-only PR validation, protected production release checks and a [Pages recovery guide](PAGES-RELEASE.md). A disposable site verified baseline publication, candidate publication, rejection and rollback. Mike's Pages configuration and Firebase remain unchanged. Admin checks and production cutover are outstanding.
+
 ## Keeping this record current
 
 Append dated entries for source changes, publisher changes, approvals, refreshes and rollbacks. Record the repository and commit, what changed, checks performed, observed live source SHA and unresolved follow-up. Record refresh counts and UTC timestamps only. Keep credentials, DM links, player details and exports out of Git.

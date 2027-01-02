@@ -6,6 +6,7 @@ export default [
   {
     ignores: [
       'dist/**',
+      'dist-production/**',
       'dist-local/**',
       'test-results/**',
       'published-preview/**',

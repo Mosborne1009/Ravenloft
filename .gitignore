@@ -1,4 +1,5 @@
 dist/
+dist-production/
 published-preview/
 staging/
 node_modules/

@@ -8,6 +8,22 @@ disabled. Only the preview build generates test-config.js. No cold offline start
 
 [Documentation](docs/README.md) · [Migration logbook](docs/LOGBOOK.md) · [Preview release](#preview-release) · [Operational handoff](docs/HANDOFF.md)
 
+## Worktree location
+
+Put **all linked worktrees under `Critical Cowboy/wt/`**. Keep the primary
+checkout in `Critical Cowboy/Ravenloft/`. Run these commands from that primary
+checkout, with an unused directory and branch name.
+
+```sh
+git fetch origin test-build
+git worktree add --no-track -b feature/example ../wt/Ravenloft-example origin/test-build
+git worktree list
+```
+
+Use `git worktree move` when relocating an existing checkout. If the folders
+were already moved manually, use `git worktree repair` from the primary checkout
+with the new paths. Verify each checkout before pruning any metadata.
+
 ## Development and checks
 
 Use Node 24, npm and Java 25+. From this branch run
@@ -192,6 +208,23 @@ contexts against the emulators.
   name. Review this separately before treating snapshots as fully redacted.
 - During ongoing DM sync, equal timestamps are ignored. The tests do not
   establish conflict resolution for concurrent offline edits.
+
+## Phase 7A build targets
+
+Both builds use the same Vite entry point and relative asset paths. Run from
+the checkout root with fresh output directories. Neither command publishes.
+
+| Command | Output | Firebase | Storage and presentation |
+| --- | --- | --- | --- |
+| `npm run build` | dist | test-config.js, ravenloft-test-ayal | test-rcl, test banner and manifest |
+| `npm run build:production` | dist-production | config.js, dnd-app-58c89 | rcl, original title and manifest |
+
+For a second production build use `npm run build:production -- <fresh-directory>`.
+The production configuration contains the existing public web metadata from
+main at 686916f. Never put admin credentials in either configuration. Treat
+the production output as live-capable. Use the network-isolated browser
+test for verification. The test-build workflow checks both builds and
+retains only the preview artifact. Production deployment is a separate step.
 
 ## Build and UI architecture
 

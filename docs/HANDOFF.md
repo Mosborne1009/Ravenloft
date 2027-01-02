@@ -34,7 +34,9 @@ npm test
 
 On Linux runners use `npx playwright install --with-deps chromium --only-shell` if system libraries are missing. First use downloads Chromium and the database emulator. Keep loopback ports 4173, 9000 and 9099 free. Run `npm test` from the repository root. It starts Authentication and Realtime Database emulators for `demo-ravenloft`, runs the rules suite and Playwright, then shuts them down. The rules tests clear their emulator namespace. Never substitute a shared or production endpoint. Permission-denied warnings from expected negative tests are normal.
 
-For an existing clone, inspect local changes first. Fetch origin and use a separate worktree if needed. If the local branch does not exist, use `git worktree add -b test-build ../Ravenloft-test-build origin/test-build`. Avoid resetting or stashing another person's changes.
+Keep every linked worktree in [Critical Cowboy/wt](../README.md#worktree-location). Run the example below from the primary Critical Cowboy/Ravenloft checkout.
+
+For an existing clone, inspect local changes first. Fetch origin and use a separate worktree if needed. If the local branch does not exist, use `git worktree add -b test-build ../wt/Ravenloft-test-build origin/test-build`. Avoid resetting or stashing another person's changes.
 
 For the preview build run `node build-test.mjs dist-local` and serve that folder over HTTP, for example `python -m http.server 8080 --bind 127.0.0.1 --directory dist-local`. Choose a fresh output folder for each build. Sharing in this build connects to the **online test project**. Use npm run dev for local development with sharing disabled. Use synthetic data. For authorized cloud administration only, run `npx firebase login --interactive` and `npx firebase projects:list`. Use your own account and specify the target project explicitly. Never transfer CLI tokens.
 

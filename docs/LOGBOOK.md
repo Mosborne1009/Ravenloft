@@ -73,6 +73,12 @@ The January 2 refresh used folder `2027-01-02T03-22-59-167Z`. Both macOS launche
 - Moved the handoff, security guide and logbook into `docs/` and added a [documentation index](README.md).
 - Consolidated ten tool, Firebase and rules files under [config](../config/). Updated npm scripts, the preview builder, rules checks and instructions. The configuration move passed all 51 tests, static checks and the preview build. It did not deploy rules or change campaign data.
 
+## 2027-01-02 · Phase 7A local implementation
+
+- Based on test-build at 72dd3d5. Added an explicit production build alongside the default preview, with separate public web settings and storage checks. CI builds both but publishes no production artifact.
+- Added environment mismatch checks and a production Pages subpath test for local and mirror recovery, player links and DM links with external requests blocked. Fixed Windows Vite fixture path comparison and standardized LF checkouts.
+- All linked worktrees belong under Critical Cowboy/wt. See the [worktree guide](../README.md#worktree-location). No deployment, cloud changes or data sync.
+
 ## Keeping this record current
 
 Append dated entries for source changes, publisher changes, approvals, refreshes and rollbacks. Record the repository and commit, what changed, checks performed, observed live source SHA and unresolved follow-up. Record refresh counts and UTC timestamps only. Keep credentials, DM links, player details and exports out of Git.

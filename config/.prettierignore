@@ -11,4 +11,5 @@ data/
 *.md
 *.rules.json
 test-firebase.json
+production-firebase.json
 firebase.test.json

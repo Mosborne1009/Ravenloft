@@ -6,6 +6,7 @@
     "check:local": "node --test test/rules.test.mjs && playwright test --config config/playwright.config.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "node build-test.mjs",
+    "build:production": "node build-test.mjs --production",
     "typecheck": "tsc --project config/tsconfig.json --noEmit",
     "lint": "eslint --config config/eslint.config.mjs .",
     "format:check": "prettier --config config/.prettierrc.json --ignore-path config/.prettierignore --ignore-path .gitignore --check .",

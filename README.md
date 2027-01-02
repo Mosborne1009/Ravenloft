@@ -225,6 +225,8 @@ runtime validation to strict TypeScript.
 
 ## Reference data
 
+The files in `data/`:
+
 - `monsters.ts` holds default templates, features, encounters and initiative.
 - `actions.ts` holds damage types, attacks, weapons, masteries and hints.
 - `conditions.ts` holds resolved descriptions and quick picks.

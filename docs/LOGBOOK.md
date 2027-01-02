@@ -83,6 +83,12 @@ The January 2 refresh used folder `2027-01-02T03-22-59-167Z`. Both macOS launche
 
 Phase 7A merged via PR #1 at bf742d6 and passed CI and live preview verification. Added read-only PR validation, protected production release checks and a [Pages recovery guide](PAGES-RELEASE.md). A disposable site verified baseline publication, candidate publication, rejection and rollback. Mike's Pages configuration and Firebase remain unchanged. Admin checks and production cutover are outstanding.
 
+## 2027-01-02 · Phase 7B verification and 7C review
+
+Mike approved and merged PR #2 at 610de2c. Both branches enforce ruleset 31108864. [CI passed](https://github.com/Mosborne1009/Ravenloft/actions/runs/53340852803). Missing PREVIEW_DISPATCH_TOKEN required [manual preview publication](https://github.com/AyalCiobotaru/Ravenloft-test/actions/runs/53353133956). Verified version.txt matched the merge. The ruleset bypass list and Actions policy require admin confirmation. Both branches still allow squash and rebase. Choose a merge commit for production.
+
+Phase 7C compared both published rulesets and web configurations, added condition-source redaction and exercised cutover and recovery in emulators. See [compatibility and release gates](SECURITY-MIGRATION.md). Production remained on 686916f. No live rules, identities or campaign records changed.
+
 ## Keeping this record current
 
 Append dated entries for source changes, publisher changes, approvals, refreshes and rollbacks. Record the repository and commit, what changed, checks performed, observed live source SHA and unresolved follow-up. Record refresh counts and UTC timestamps only. Keep credentials, DM links, player details and exports out of Git.

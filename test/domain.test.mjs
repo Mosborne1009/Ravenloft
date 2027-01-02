@@ -91,3 +91,28 @@ test('victory counts fled enemies separately and credits spells across logs', ()
   assert.equal(stats.ms, 1)
   assert.equal(stats.by.Fire, 16)
 })
+
+test('condition source aliases follow encounter order and keep public concentration details', () => {
+  const actor = { type: 'en', hp: 10, max: 10, hn: true, conds: [] }
+  const first = { ...actor, id: 'one', name: 'Caster A', base: 'Secret', init: 1 }
+  const second = { ...actor, id: 'two', name: 'Caster B', init: 20 }
+  const pc = {
+    id: 'pc',
+    type: 'pc',
+    name: 'Scout',
+    hp: 10,
+    max: 10,
+    init: 5,
+    conds: [
+      { n: 'Frightened', s: 'Secret' },
+      { n: 'Charmed', s: 'old name', cc: 'two' },
+      { n: 'Concentrating', x: 'Bless', s: 'Scout' },
+    ],
+  }
+  const live = snapshot({ cs: [first, second, pc], round: 1, log: [] }, [])
+  assert.deepEqual(JSON.parse(JSON.stringify(live.cs.find((x) => x.id === 'pc').cd)), [
+    { n: 'Frightened', s: 'Unknown 1' },
+    { n: 'Charmed', s: 'Unknown 2' },
+    { n: 'Concentrating', x: 'Bless' },
+  ])
+})

@@ -203,9 +203,9 @@ contexts against the emulators.
 
 - Statistics count the full entered heal and damage even when HP caps at
   maximum or zero. Confirm whether the table wants effective amounts.
-- The snapshot test checks direct enemy fields and pending saves. Conditions
-  are forwarded intact. A condition's source can contain a hidden caster's
-  name. Review this separately before treating snapshots as fully redacted.
+- Shared conditions use encounter aliases for hidden sources and exclude DM
+  concentration links. Check custom labels and captions before sharing.
+  See [Phase 7C compatibility and rehearsal](docs/SECURITY-MIGRATION.md).
 - During ongoing DM sync, equal timestamps are ignored. The tests do not
   establish conflict resolution for concurrent offline edits.
 

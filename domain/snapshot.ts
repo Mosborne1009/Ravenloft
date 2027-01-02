@@ -15,6 +15,23 @@ export function snapshot(battle: Battle, party: Party) {
 
   // Hidden numbers follow encounter order, even when initiative changes.
   const masked = battle.cs.filter(hidden)
+  const aliasFor = (index: number) => (masked.length > 1 ? 'Unknown ' + (index + 1) : 'Unknown creature')
+  function publicConditions(actor: Actor) {
+    return (actor.conds ?? []).map(({ n, d, s, cc, x }) => {
+      const index = masked.findIndex(
+        (source) =>
+          source.name === s || (source.base === s && !!s) || (cc != null && String(source.id) === String(cc)),
+      )
+      // Never forward a DM condition object or its private concentration link.
+      const source = index >= 0 ? aliasFor(index) : s
+      return {
+        n,
+        d,
+        ...(n !== 'Concentrating' && source ? { s: source } : {}),
+        ...(n === 'Concentrating' && !hidden(actor) && index < 0 && x ? { x } : {}),
+      }
+    })
+  }
   function describe(actor: Actor) {
     const sk = skipTurn(actor) ? 1 : 0
     if (actor.type === 'pc') {
@@ -26,7 +43,7 @@ export function snapshot(battle: Battle, party: Party) {
         hp: actor.hp,
         max: actor.max,
         t: actor.temp,
-        cd: actor.conds,
+        cd: publicConditions(actor),
         sk,
         dr: actor.dr || 0,
         sb: actor.stab ? 1 : 0,
@@ -34,14 +51,13 @@ export function snapshot(battle: Battle, party: Party) {
       }
     }
     const index = masked.indexOf(actor)
-    const alias = masked.length > 1 ? 'Unknown ' + (index + 1) : 'Unknown creature'
     return {
       id: actor.id,
       k: index < 0 ? portraitKey(actor) : '',
-      n: index < 0 ? actor.name : alias,
+      n: index < 0 ? actor.name : aliasFor(index),
       st: status(actor),
       f: Math.round(10 * fraction(actor)) / 10,
-      cd: actor.conds,
+      cd: publicConditions(actor),
       sk,
     }
   }

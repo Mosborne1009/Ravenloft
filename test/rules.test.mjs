@@ -141,3 +141,46 @@ test('legacy stale approval cannot be reused by a direct reclaim', async (t) => 
   await assertFails(alice('games/g/sheets/a').once('value'))
   assert.equal((await dm('games/g/approved/a').once('value')).exists(), false)
 })
+
+test('legacy and candidate cutover, write freeze and isolated rollback preserve private records', async (t) => {
+  const baseline = readFileSync('config/review.rules.json', 'utf8')
+  const candidate = readFileSync('config/database.rules.json', 'utf8')
+  const paused = JSON.stringify({ rules: { '.read': false, '.write': false } })
+  const { dm } = await setup(t, 'config/review.rules.json')
+  await dm('dm/g').set({ j: '{"party":[]}', t: 1, d: 'fixture' })
+  // The new client writes three sibling paths even on first claim.
+  const claim = { 'claimed/b': 'bob', 'approved/b': null, 'shared/b': null }
+  const fresh = async (rules) => {
+    const env = await initializeTestEnvironment({ projectId, database: { rules } })
+    t.after(() => env.cleanup())
+    return (uid) => env.authenticatedContext(uid).database().ref('games/g')
+  }
+  const old = await fresh(baseline)
+  await assertFails(old('bob').update(claim))
+  const read = (ref) => ref.once('value')
+  const freeze = async () => {
+    const user = await fresh(paused)
+    await assertFails(read(user('alice').child('sheets/a')))
+    await assertFails(user('dm').child('live').set({ j: '{}' }))
+    await assertFails(user('dm').root.child('dm/g').remove())
+  }
+  await freeze()
+  const current = await fresh(candidate)
+  await assertFails(read(current('alice').child('sheets')))
+  await assertFails(read(current('alice').child('sheets/a')))
+  await assertSucceeds(current('bob').update(claim))
+  await current('dm').child('approved/a').set('alice')
+  assert.equal((await read(current('alice').child('sheets/a'))).val(), '{"nt":"private"}')
+  await assertFails(current('alice').child('claimed/a').remove())
+  await current('dm').update({ 'claimed/a': null, 'approved/a': null, 'shared/a': null })
+  await assertFails(read(current('alice').child('sheets/a')))
+  await freeze()
+  // Reproduce legacy exposure only inside the emulator. Never restore it automatically.
+  const rollback = await fresh(baseline)
+  assert.equal((await read(rollback('bob').child('sheets'))).child('a').val(), '{"nt":"private"}')
+  assert.equal((await read(rollback('dm').root.child('dm/g'))).child('t').val(), 1)
+  await freeze()
+  const restored = await fresh(candidate)
+  await assertFails(read(restored('bob').child('sheets/a')))
+  assert.equal((await read(restored('dm').child('sheets/a'))).val(), '{"nt":"private"}')
+})

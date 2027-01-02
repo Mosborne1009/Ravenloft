@@ -76,6 +76,11 @@ test('published party and live payloads exclude DM-only fields and hidden portra
       { id: '2', type: 'en', name: 'Wolf', hn: true, hp: 7, max: 11, note: 'private', conds: [] },
     ],
   }
+  state.cur.cs[0].conds = [
+    { n: 'Frightened', d: 2, s: 'Wolf', cc: '2', x: 'private action' },
+    { n: 'Blessed', d: 1, s: 'Ash' },
+  ]
+  state.cur.cs[1].conds = [{ n: 'Concentrating', s: 'Wolf', x: 'private action' }]
   for (let i = 0; i < 2; i++) {
     game.publishParty(state.party)
     game.publishLive(liveView(state, true))
@@ -86,6 +91,11 @@ test('published party and live payloads exclude DM-only fields and hidden portra
   assert.deepEqual(writes[1][1].rc, [{ id: 'a', n: 'Ash', ok: true }])
   assert.deepEqual(writes[2], ['games/room/live', { off: 1 }])
   assert.doesNotMatch(JSON.stringify(writes), /private|Wolf/)
+  assert.deepEqual(writes[1][1].cs.find((a) => a.id === '1').cd, [
+    { n: 'Frightened', d: 2, s: 'Unknown creature' },
+    { n: 'Blessed', d: 1, s: 'Ash' },
+  ])
+  assert.equal(state.cur.cs[0].conds[0].s, 'Wolf')
 })
 
 function fixture() {

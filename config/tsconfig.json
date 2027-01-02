@@ -6,18 +6,17 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "strict": true,
-
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true
   },
   "include": [
-    "test/fixture.ts",
-    "data/**/*.ts",
-    "domain/**/*.ts",
-    "views/**/*.ts",
-    "src/**/*.ts",
-    "services/**/*.ts",
-    "schemas/**/*.ts"
+    "../test/fixture.ts",
+    "../data/**/*.ts",
+    "../domain/**/*.ts",
+    "../views/**/*.ts",
+    "../src/**/*.ts",
+    "../services/**/*.ts",
+    "../schemas/**/*.ts"
   ]
 }

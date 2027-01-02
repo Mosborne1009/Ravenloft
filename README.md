@@ -6,6 +6,8 @@ Keep main and the live Firebase project outside preview development. Never merge
 the test branch wholesale into production. The development server has sharing
 disabled. Only the preview build generates test-config.js. No cold offline startup.
 
+[Documentation](docs/README.md) · [Migration logbook](docs/LOGBOOK.md) · [Preview release](#preview-release) · [Operational handoff](docs/HANDOFF.md)
+
 ## Development and checks
 
 Use Node 24, npm and Java 25+. From this branch run
@@ -28,26 +30,72 @@ Automated checks use demo-ravenloft on loopback. Keep ports 4173, 9000 and
 9099 free. The first run downloads the emulator. Never connect a shared
 emulator because the rules suite clears its namespace. Expected denied
 operations log warnings. The rules suite reproduces the broad read in
-test/review.rules.json before loading database.rules.json. Playwright serves
+config/review.rules.json before loading config/database.rules.json. Playwright serves
 the generated HTML locally, substitutes the locked Firebase modules and
 connects to Authentication and Database emulators. Three independent Chromium
 sessions test claiming, approval, sheet visibility, edits, reload, release
 and reclaim. These checks do not exercise the external CDN or live accounts.
 
+## Configuration
+
+Run the npm scripts from the repository root. They select the files in
+[`config/`](config/) explicitly. Direct tool invocations and editor integrations
+may need the paths below.
+
+| Purpose | Files under `config/` |
+| --- | --- |
+| Type checking, lint and formatting | `tsconfig.json`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore` |
+| Unit and browser tests | `vitest.config.mjs`, `playwright.config.mjs` |
+| Firebase emulator and test rules | `firebase.test.json`, `database.rules.json` |
+| Historical rules baseline for comparisons | `review.rules.json` |
+| Preview Firebase client settings used by the builder | `test-firebase.json` |
+
+Keep the npm manifest and lockfile, Git ignore file and GitHub Actions
+workflows in their standard locations. Keep private exports, credentials
+and local overrides outside the tracked configuration.
+
 ## Preview release
 
-1. Push reviewed changes to test-build. [Source CI](https://github.com/Mosborne1009/Ravenloft/actions/workflows/test-build.yml)
-   checks types, lint and formatting, runs the full suite and builds the static artifact.
-2. The [preview workflow](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml)
-   checks the branch tip on dispatch, pushes to preview and a 15-minute
-   schedule. GitHub can delay scheduled runs. It requires a successful push run for that exact
-   revision, installs locked dependencies, rebuilds that commit and publishes
-   only the generated site. Check version.txt on the preview for the source SHA.
-3. If a check fails, inspect the failing run. Fix forward or revert the
-   affected test-build change with a new commit. Run the checks again.
-   For an urgent freeze disable the preview workflow and cancel queued runs.
-   The preview repository's static files are the legacy snapshot. The workflow
-   is authoritative. No workflow publishes Firebase rules or syncs campaigns.
+Mike’s repository holds the application. Ayal’s repository controls the
+testing site. The publisher checks out a verified commit directly from
+Mike’s repository on each release. There is no second application branch
+to keep in sync by copying files.
+
+| Location | Role |
+| --- | --- |
+| [Mike’s main](https://github.com/Mosborne1009/Ravenloft/tree/main) | Production application and [live site](https://mosborne1009.github.io/Ravenloft/) using `dnd-app-58c89`. |
+| [Mike’s test-build](https://github.com/Mosborne1009/Ravenloft/tree/test-build) | Source for preview development, tests and the [build workflow](.github/workflows/test-build.yml). |
+| [Ayal’s preview branch](https://github.com/AyalCiobotaru/Ravenloft-test/tree/preview) | Hosts the [publisher workflow](https://github.com/AyalCiobotaru/Ravenloft-test/blob/preview/.github/workflows/preview.yml). Its checked-in static files are a legacy snapshot. |
+| [Ayal’s GitHub Pages site](https://ayalciobotaru.github.io/Ravenloft-test/) | Serves the generated preview with test Firebase `ravenloft-test-ayal` and the `test-rcl` browser storage namespace. |
+
+### What happens after a push
+
+1. A push to `test-build` starts [source CI](https://github.com/Mosborne1009/Ravenloft/actions/workflows/test-build.yml).
+   It installs locked dependencies with Node 24, sets up Java 25 and Chromium,
+   runs `npm run check`, `npm test` and `npm run build`, then retains
+   `dist/` as the `critical-cowboy-test` artifact for 14 days.
+2. The separate `request-preview` job attempts to dispatch
+   [Publish verified preview](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml)
+   on Ayal’s `preview` branch. A push to that branch, a manual run or the
+   scheduled check at minutes 08, 23, 38 and 53 UTC can also start it.
+   Scheduled runs can be delayed.
+3. The publisher reads the current `test-build` SHA, skips it if already
+   live and requires a successful source push run for that exact SHA.
+   It rechecks the branch tip before checkout. If checks fail, remain
+   pending past the wait or the tip moves during verification, the
+   existing site stays live.
+4. Ayal’s workflow checks out that SHA from Mike’s repository, runs
+   `npm ci --ignore-scripts --no-audit --no-fund` and `node build-test.mjs`,
+   and writes the source SHA into `dist/version.txt`. It publishes only
+   this rebuilt `dist/` through GitHub Pages. The source CI artifact is
+   retained for inspection.
+
+Pushes to Mike’s `main` do not trigger this pipeline or update `test-build`.
+Review and integrate relevant upstream changes into `test-build` explicitly,
+then run the same checks. Publishing a preview never promotes code to
+production, deploys database rules or refreshes campaigns. See
+[manual data refresh](#private-sheets-and-test-data) and the
+[security migration](docs/SECURITY-MIGRATION.md) for those separate procedures.
 
 ### Automatic publishing
 
@@ -62,7 +110,27 @@ because a green build alone does not prove deployment.
 
 The publisher waits up to 90 seconds for the dispatching run to finish.
 It skips obsolete revisions and requires successful CI before rebuilding.
-Use **Run workflow** on `preview` if dispatch or scheduling is unavailable.
+### Verify or recover a release
+
+Compare the full source SHA with [version.txt](https://ayalciobotaru.github.io/Ravenloft-test/version.txt).
+The publisher repository has its own commit IDs.
+
+```sh
+git fetch origin test-build
+git rev-parse origin/test-build
+curl -fsSL "https://ayalciobotaru.github.io/Ravenloft-test/version.txt?check=$(date +%s)"
+```
+
+If the values differ, check the source push run and the `request-preview`
+job warnings. Once source CI passes, open [Ayal’s publisher](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml),
+select **Run workflow**, choose **preview** and run it. Inspect the gate and
+deploy jobs. A successful run can skip deployment. Compare the SHAs again
+and smoke-test the site. No source edits or campaign refresh are required
+to retry publication.
+
+For a failed build, fix or revert the affected change on `test-build` and
+push again. For an urgent freeze, disable the publisher and cancel queued
+runs. Record the result in the [logbook](docs/LOGBOOK.md).
 
 ## Private sheets and test data
 
@@ -101,7 +169,7 @@ This is **not anonymized**. Review free text before granting access.
 A backup made through the app contains campaign state only. It omits DM keys,
 claims, approvals and separate sheets. Import replaces state and may sync.
 
-See [Security migration](SECURITY-MIGRATION.md) before any rules change.
+See [Security migration](docs/SECURITY-MIGRATION.md) before any rules change.
 
 ## Combat baseline
 
@@ -111,7 +179,7 @@ Friendly fire is excluded from offensive totals.
 
 [Combat tests](test/combat.spec.mjs) load an isolated Vite build with fresh
 browser storage, intercepted requests, seeded randomness and a paused clock.
-Run them alone with `npx playwright test test/combat.spec.mjs --workers=1`.
+Run them alone with `npx playwright test --config config/playwright.config.mjs test/combat.spec.mjs --workers=1`.
 The full `npm test` also checks competing DM timestamps in two browser
 contexts against the emulators.
 

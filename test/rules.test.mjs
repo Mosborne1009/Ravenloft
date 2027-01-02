@@ -29,12 +29,12 @@ async function setup(t, file) {
 }
 
 test('review copy exposes sheets to an unrelated signed-in player', async (t) => {
-  const { bob } = await setup(t, 'test/review.rules.json')
+  const { bob } = await setup(t, 'config/review.rules.json')
   assert.equal((await bob('games/g').once('value')).child('sheets/a').val(), '{"nt":"private"}')
 })
 
 test('candidate permissions', async (t) => {
-  const { dm, alice, bob, guest } = await setup(t, 'database.rules.json')
+  const { dm, alice, bob, guest } = await setup(t, 'config/database.rules.json')
   const read = (ref) => ref.once('value')
   await t.test('only key holders can register on an existing game', async () => {
     await assertFails(bob('dmkeys/g/other').set(true))
@@ -100,7 +100,7 @@ test('candidate permissions', async (t) => {
 })
 
 test('self-release revokes access and removes excerpts without a connected DM', async (t) => {
-  const { dm, alice, bob } = await setup(t, 'database.rules.json')
+  const { dm, alice, bob } = await setup(t, 'config/database.rules.json')
   await dm('games/g/approved/a').set('alice')
   await alice('games/g/shared/a').set('excerpt')
   const release = { 'claimed/a': null, 'approved/a': null, 'shared/a': null }
@@ -122,7 +122,7 @@ test('self-release revokes access and removes excerpts without a connected DM', 
 })
 
 test('legacy stale approval cannot be reused by a direct reclaim', async (t) => {
-  const { dm, alice, env } = await setup(t, 'database.rules.json')
+  const { dm, alice, env } = await setup(t, 'config/database.rules.json')
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.database().ref('games/g').update({
       'claimed/a': null,

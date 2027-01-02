@@ -1,4 +1,4 @@
-import { readOnly, writable } from './test/browser-bindings.mjs'
+import { readOnly, writable } from '../test/browser-bindings.mjs'
 import js from '@eslint/js'
 import globals from 'globals'
 import ts from 'typescript-eslint'

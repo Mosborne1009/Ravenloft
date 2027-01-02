@@ -1,17 +1,17 @@
 {
   "version": "1.0.0",
   "scripts": {
-    "test": "npm run test:unit && firebase emulators:exec --config firebase.test.json --project demo-ravenloft --only database,auth \"npm run check:local\"",
+    "test": "npm run test:unit && firebase emulators:exec --config config/firebase.test.json --project demo-ravenloft --only database,auth \"npm run check:local\"",
     "firebase:sync-test": "node sync-test.cjs",
-    "check:local": "node --test test/rules.test.mjs && playwright test",
+    "check:local": "node --test test/rules.test.mjs && playwright test --config config/playwright.config.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "node build-test.mjs",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "format:check": "prettier --check .",
-    "format": "prettier --write .",
+    "typecheck": "tsc --project config/tsconfig.json --noEmit",
+    "lint": "eslint --config config/eslint.config.mjs .",
+    "format:check": "prettier --config config/.prettierrc.json --ignore-path config/.prettierignore --ignore-path .gitignore --check .",
+    "format": "prettier --config config/.prettierrc.json --ignore-path config/.prettierignore --ignore-path .gitignore --write .",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run --config config/vitest.config.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

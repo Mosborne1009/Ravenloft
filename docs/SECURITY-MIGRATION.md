@@ -3,8 +3,8 @@
 ## Baseline verified 2027-01-01
 
 Read-only comparison of the published Realtime Database rules showed
-dnd-app-58c89-default-rtdb matched test/review.rules.json and
-ravenloft-test-ayal-default-rtdb matched database.rules.json at d0783a2. Recheck
+dnd-app-58c89-default-rtdb matched config/review.rules.json and
+ravenloft-test-ayal-default-rtdb matched config/database.rules.json at d0783a2. Recheck
 before any release. Use the Rules tab, never the Data tab, to save the
 production rules as strict JSON in deployed.local.json. Run
 `node compare-rules.mjs` and stop on drift. Save a dated private rollback
@@ -40,7 +40,7 @@ approval, or DM ownership. A player may submit their own initiative.
 
 1. Check the project ID, default instance and logged-in account against the
    approved change record. For test only, run
-   `npx firebase deploy --only database --project ravenloft-test-ayal --config firebase.test.json`.
+   `npx firebase deploy --only database --project ravenloft-test-ayal --config config/firebase.test.json`.
    Production requires a separately reviewed configuration and compatible
    client. The original production client reads the entire sheets collection
    and cannot handle the tighter rules.

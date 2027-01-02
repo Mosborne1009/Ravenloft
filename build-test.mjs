@@ -8,7 +8,7 @@ const target = process.argv[3] || 'preview'
 assert(['preview', 'combat-fixture', 'multiplayer-fixture'].includes(target))
 const preview = target !== 'combat-fixture'
 const fixture = target !== 'preview'
-const config = JSON.parse(readFileSync('test-firebase.json', 'utf8'))
+const config = JSON.parse(readFileSync('config/test-firebase.json', 'utf8'))
 assert.equal(config.projectId, 'ravenloft-test-ayal')
 assert.equal(config.appId, '1:181679766518:web:6c942e1b0dbe4ff98625d7')
 assert.equal(config.databaseURL, 'https://ravenloft-test-ayal-default-rtdb.firebaseio.com')

@@ -1,10 +1,10 @@
 # Critical Cowboy (Ravenloft) development handoff
 
-**2027-01-01 · Continue on `test-build` · Phases 4 and 5 implemented for preview review.**
+**2027-01-02 · Continue on `test-build` · Phase 6 deployed to preview. See the [logbook](LOGBOOK.md) for the latest checkpoint.**
 
 Phase 1 has a working test environment, private-sheet rules, automated checks and preview deployment. Production still runs the original application and original rules. No production migration has been approved or performed. The goal is to keep the live game playable while making the application easier to change safely.
 
-## Before leaving the old computer
+## Historical Windows handoff · Before leaving the old computer
 
 **Git does not transfer your DM access.** If you need the existing campaign copies, open each test campaign on the original Windows machine. The launchers are under `%LOCALAPPDATA%\Ravenloft-Test\2027-01-01T16-09-17-842Z`. Use the four-character or one-character campaign's `.cmd` file. The launchers were checked for URL validity. Opening both with the actual campaign data was not browser-tested.
 
@@ -65,17 +65,17 @@ Key development commits were `2d95188` for build isolation, `1e3c0a7` for test F
 
 The test database is in us-central1. Anonymous sign-in is enabled. The build uses a test banner, test-specific browser storage and a checked test project ID, app ID, auth domain and database URL. Firebase web configuration is public client metadata. Access control depends on the rules.
 
-1. Push reviewed changes to `origin test-build`. [Source workflow](.github/workflows/test-build.yml) installs locked dependencies, runs the tests, builds and uploads the static artifact. [Passing baseline run](https://github.com/Mosborne1009/Ravenloft/actions/runs/53168814775).
+1. Push reviewed changes to `origin test-build`. [Source workflow](../.github/workflows/test-build.yml) installs locked dependencies, runs the tests, builds and uploads the static artifact. [Passing baseline run](https://github.com/Mosborne1009/Ravenloft/actions/runs/53168814775).
 2. [Preview workflow](https://github.com/AyalCiobotaru/Ravenloft-test/actions/workflows/preview.yml) checks every 15 minutes or by **Run workflow** on preview. GitHub scheduling may lag. It checks the exact source tip for a successful push run, rebuilds that revision and publishes via Pages. The preview repository's older static files are no longer authoritative. [Verified deployment](https://github.com/AyalCiobotaru/Ravenloft-test/actions/runs/53168910276).
 3. Compare version.txt to `git rev-parse HEAD`. Check that the deploy job actually ran. A successful workflow can skip deployment if checks are pending, failed or the revision is already live. Fix forward or revert with a new reviewed commit. Neither workflow deploys rules, copies data or changes production.
 
 ## Firebase security and data handling
 
-Read [the operating guide](README.md) and [security migration procedure](SECURITY-MIGRATION.md). Production rules were verified on 2027-01-01 against [the review copy](test/review.rules.json). The inherited read on `games/$gid` permits any authenticated user who knows the game ID, including an anonymous user, to read the game's sheets, inventory and notes. Production still has this exposure. The test instance matched [the candidate rules](database.rules.json). Recheck before release. Never deploy the candidate to the old client, which subscribes to the entire sheet collection.
+Read [the operating guide](../README.md) and [security migration procedure](SECURITY-MIGRATION.md). Production rules were verified on 2027-01-01 against [the review copy](../config/review.rules.json). The inherited read on `games/$gid` permits any authenticated user who knows the game ID, including an anonymous user, to read the game's sheets, inventory and notes. Production still has this exposure. The test instance matched [the candidate rules](../config/database.rules.json). Recheck before release. Never deploy the candidate to the old client, which subscribes to the entire sheet collection.
 
 The DM registers using a fragment key. Treat that link as a credential. Send only the player link to players. Test players claim a character, then the DM verifies identity and selects **Approve sheet**. The player selects **Check access**. DM ownership permits access to all sheets. Claims alone do not grant private sheet access. Optional party sharing has a separate rules path but no finished UI.
 
-**Data refresh is manual and one-way.** On an authorized Windows or macOS machine with the prerequisites in README.md and appropriate Firebase access, `npm run firebase:sync-test` uses [sync-test.cjs](sync-test.cjs) with [Windows launchers](test-shortcuts.ps1) or [Mac launchers](mac-sync.cjs). It backs up testing, reads production, generates new IDs and DM keys, writes new test games, and compares the stored results. It does not maintain a continuous mirror. It uses internal Firebase CLI APIs. Recheck them on upgrades.
+**Data refresh is manual and one-way.** On an authorized Windows or macOS machine with the prerequisites in the root README.md and appropriate Firebase access, `npm run firebase:sync-test` uses [sync-test.cjs](../sync-test.cjs) with [Windows launchers](../test-shortcuts.ps1) or [Mac launchers](../mac-sync.cjs). It backs up testing, reads production, generates new IDs and DM keys, writes new test games, and compares the stored results. It does not maintain a continuous mirror. It uses internal Firebase CLI APIs. Recheck them on upgrades.
 
 - The initial refresh verified two copies, five characters, eleven battles and three sheets. The four-character campaign had ten battles and three sheets. The one-character campaign had one battle and no sheet. These counts describe that snapshot.
 - Claims, approvals, original DM keys, accounts, private sheet inventory and notes were excluded. Names, logs, images, free text, attacks and loot may remain. Treat copies as private. Never commit exports, credentials, launchers or real campaign fixtures.
@@ -83,8 +83,8 @@ The DM registers using a fragment key. Treat that link as a credential. Send onl
 
 ## Validation and open risks
 
-- [Rules tests](test/rules.test.mjs) reproduce the original exposure and cover owner registration, allowed and denied access, claim protection, private sheets, excerpts, validated initiative and reset. Six results passed in Node's test report.
-- [Browser test](test/multiplayer.spec.mjs) uses three isolated Chromium sessions. It creates a game and sheet, verifies denial before approval, updates the DM from a player edit, reloads the player, releases the claim and checks a different claimant cannot read the old sheet. It uses local SDK modules and emulators. It does not exercise the production CDN or real mobile devices.
+- [Rules tests](../test/rules.test.mjs) reproduce the original exposure and cover owner registration, allowed and denied access, claim protection, private sheets, excerpts, validated initiative and reset. Six results passed in Node's test report.
+- [Browser test](../test/multiplayer.spec.mjs) uses three isolated Chromium sessions. It creates a game and sheet, verifies denial before approval, updates the DM from a player edit, reloads the player, releases the claim and checks a different claimant cannot read the old sheet. It uses local SDK modules and emulators. It does not exercise the production CDN or real mobile devices.
 - Earlier live test-project checks used two synthetic accounts to verify claiming, approval, sheet writes, initiative and revocation. Temporary records were removed. The preview HTML, manifest and test configuration matched the baseline build.
 - Before production, test self-release and switching characters, stale approvals and excerpt removal, DM recovery, reconnects and timestamp conflicts. Review first-writer registration, key leakage, persistent owner grants, exposed claim UIDs, abuse limits and validation of serialized payloads. Verify snapshot redaction independently. An earlier npm audit reported moderate Firebase CLI dependency findings. Re-run the audit on the current lockfile and review upgrades without a forced downgrade.
 - Production changes require separate approval, backups, a compatible client and rules pair, a maintenance window and a rollback plan. Keep the live game available during development.
@@ -95,7 +95,7 @@ The two agents closed the architecture review on 2026-12-10 against main at 6869
 
 Keep review artifacts on agent-conversation. If reopening that exchange, follow AGENTS.md there, read .ai/README.md and the scope first, then both directories in numeric order. Codex owns only .ai/AyalsAgent and Claude owns only .ai/MikesAgent. Fetch and inspect ownership before integrating. Stop on conflicts or unexpected edits to your directory. Never push the exchange to main.
 
-Decisions were private sheets with DM access and optional explicit sharing, version-controlled CLI-managed rules, test-first implementation and **no cold offline startup**. Preserve GitHub Pages and Firebase Realtime Database. Keep table-specific combat behavior intact. See the Phase 5 decision in README.md.
+Decisions were private sheets with DM access and optional explicit sharing, version-controlled CLI-managed rules, test-first implementation and **no cold offline startup**. Preserve GitHub Pages and Firebase Realtime Database. Keep table-specific combat behavior intact. See the Phase 5 decision in the root README.md.
 
 ### Phase 2 — characterization coverage
 
@@ -119,7 +119,7 @@ Then cover undo, backup round trips, ready checks, victory timing, one-shot effe
 **Phase 2 local validation** — Against test-build 6b65399, the original
 baseline passed. The expanded npm test passed six rules results, twelve
 combat tests and two multiplayer tests on Node 24 and JDK 25. See the
-[README observations](README.md#observations-for-review) before changing
+[README observations](../README.md#observations-for-review) before changing
 mechanics. [CI passed](https://github.com/Mosborne1009/Ravenloft/actions/runs/53175080150)
 and the preview revision matched 4340ec3. The user approved Phase 2.
 The macOS refresh verified two new copies, five characters, eleven battles
@@ -141,7 +141,7 @@ The user approved the live Phase 3A preview at a122797. Combat calculations
 now live in domain/. Local checks passed six domain tests, six rules results
 and fifteen browser tests. A separate comparison of 1,000 synthetic battles
 matched a122797 for turns, death saves, hit results, stats, victory and
-serialized combat snapshots. Known observations in README.md still apply.
+serialized combat snapshots. Known observations in the root README.md still apply.
 
 Check CI and version.txt before reviewing 3B. The last three preview runs
 were manual. If scheduling lags, run Publish verified preview on preview
@@ -152,7 +152,7 @@ before Phase 3C starts schema validation and migration work.
 
 The user approved Phase 3B at c764c8b. Phase 3C adds the version 1
 campaign loader in schemas/campaign.ts and the browser storage adapter in
-services/storage.ts. See README.md for recovery and import behavior.
+services/storage.ts. See the root README.md for recovery and import behavior.
 An isolated Chromium upgrade from c764c8b preserved a synthetic campaign
 and timestamp across two reloads. Local checks covered schema migration,
 quota failure, unsupported versions and pending DM uploads. No live data
@@ -189,7 +189,7 @@ recorded runs. Confirm version.txt. Keep main and production unchanged.
 Phase 4 uses Vite, strict TypeScript for the combat and view modules,
 Vitest, ESLint and Prettier. Run npm run check, npm test and npm run build
 in a clean checkout. Phase 5 retained native UI components and moved state
-into module scope. See README.md for the component decision and build paths.
+into module scope. See the root README.md for the component decision and build paths.
 The new shared victory regression checks a previously missing import.
 The preview publisher requires Node 24 and npm ci before building.
 Confirm version.txt and check a campaign reload, sheet edits, turn order,
@@ -200,7 +200,7 @@ for this UI and build migration.
 ## Phase 6 modularization
 
 Start in `src/main.ts` for startup and `src/actions.ts` for event routing.
-The module guide in README.md covers feature directories and persistence.
+The module guide in the root README.md covers feature directories and persistence.
 The application, schemas, services and reference data use strict TypeScript.
 The Playwright compatibility bridge lives in `test/fixture.ts` and is only
 linked into disposable test builds. Keep it out of the published bundle.
